@@ -790,3 +790,11 @@ packaging, licensing and update review; it was not adopted.
   required `CI gate` check.
 - Added weekly Dependabot updates for Go modules and GitHub Actions, issue and
   pull-request templates, and `SECURITY.md`.
+
+## Generic repository settings (28 November 2026)
+
+- Backported the template's generic `repository.json`-driven
+  `scripts/apply-repo-settings.sh`, including `--check`, private-repository
+  handling and automatic ruleset creation when the plan supports it.
+- Added `repository.json` with the existing description, topics and
+  issue/discussion switches.

@@ -1,0 +1,6 @@
+{
+  "description": "Write forScore-ready metadata into score PDFs from filenames.",
+  "topics": ["go", "forscore", "pdf", "metadata", "cli", "music"],
+  "issues": true,
+  "discussions": false
+}
