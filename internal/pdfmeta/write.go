@@ -2,6 +2,7 @@ package pdfmeta
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -59,7 +60,7 @@ func Write(path string, metadata Metadata) error {
 		return err
 	}
 	conf := Configuration()
-	ctx, err := api.ReadContext(bytes.NewReader(source), conf)
+	ctx, err := api.ReadContext(context.Background(), bytes.NewReader(source), conf)
 	if err != nil {
 		if errors.Is(err, pdfcpu.ErrWrongPassword) || errors.Is(err, pdfcpu.ErrOwnerPasswordRequired) {
 			return errors.New("encrypted/password-protected PDFs are not supported")
@@ -86,7 +87,7 @@ func Write(path string, metadata Metadata) error {
 			}
 		}
 	}
-	if err := api.ValidateContext(ctx); err != nil {
+	if err := api.ValidateContext(context.Background(), ctx); err != nil {
 		return fmt.Errorf("validate input PDF: %w", err)
 	}
 	if ctx.SignatureExist || ctx.AppendOnly || len(ctx.Signatures) > 0 || ctx.RootDict["Perms"] != nil {
@@ -138,7 +139,7 @@ func Write(path string, metadata Metadata) error {
 	ctx.Write.Increment = true
 	ctx.Write.Offset = offset
 	ctx.Write.IncrementWithObjNr(ctx.Info.ObjectNumber.Value())
-	if err := api.WriteIncr(ctx, temp, conf); err != nil {
+	if err := api.WriteIncr(context.Background(), ctx, temp, conf); err != nil {
 		return fmt.Errorf("write PDF metadata: %w", err)
 	}
 	if err := temp.Sync(); err != nil {
@@ -165,7 +166,7 @@ func validatePDFUpdate(path string, source []byte, pages int, metadata Metadata)
 	if !bytes.HasPrefix(updated, source) {
 		return errors.New("PDF verification failed: original bytes changed")
 	}
-	ctx, err := api.ReadAndValidate(bytes.NewReader(updated), Configuration())
+	ctx, err := api.ReadAndValidate(context.Background(), bytes.NewReader(updated), Configuration())
 	if err != nil {
 		return fmt.Errorf("validate updated PDF: %w", err)
 	}

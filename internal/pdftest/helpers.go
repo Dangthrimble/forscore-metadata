@@ -3,6 +3,7 @@ package pdftest
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -73,7 +74,7 @@ func WriteFile(t *testing.T, path string, data []byte) {
 // ReadPDF validates PDF bytes with conf or fails the test.
 func ReadPDF(t *testing.T, data []byte, conf *model.Configuration) *model.Context {
 	t.Helper()
-	ctx, err := api.ReadAndValidate(bytes.NewReader(data), conf)
+	ctx, err := api.ReadAndValidate(context.Background(), bytes.NewReader(data), conf)
 	if err != nil {
 		t.Fatal(err)
 	}
