@@ -798,3 +798,9 @@ packaging, licensing and update review; it was not adopted.
   handling and automatic ruleset creation when the plan supports it.
 - Added `repository.json` with the existing description, topics and
   issue/discussion switches.
+## pdfcpu 0.16.4 (28 November 2026)
+
+- Upgraded pdfcpu to v0.16.4 and adapted the writer and tests to the
+  context-aware API.
+- Replaced the deprecated `api.DisableConfigDir` call with a stateless
+  `LoadConfiguration`.

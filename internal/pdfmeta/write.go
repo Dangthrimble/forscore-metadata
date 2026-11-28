@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
@@ -30,12 +29,12 @@ func Keywords(key, accompaniment string) string {
 	return key + accompaniment
 }
 
-var disablePDFConfig sync.Once
-
 func Configuration() *model.Configuration {
 	// The standalone writer needs neither a user configuration directory nor fonts.
-	disablePDFConfig.Do(api.DisableConfigDir)
-	conf := model.NewDefaultConfiguration()
+	conf, err := api.LoadConfiguration(api.ConfigurationOptions{Mode: api.ConfigurationModeStateless})
+	if err != nil {
+		conf = model.NewDefaultConfiguration()
+	}
 	conf.Offline = true
 	conf.ValidationMode = model.ValidationRelaxed
 	conf.WriteObjectStream = false
