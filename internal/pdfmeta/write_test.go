@@ -2,6 +2,7 @@ package pdfmeta
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -100,7 +101,7 @@ func TestUnsupportedPDFsRemainUnchanged(t *testing.T) {
 		conf.UserPW = password
 		conf.OwnerPW = "test-owner"
 		var encrypted bytes.Buffer
-		if err := api.Encrypt(bytes.NewReader(base), &encrypted, conf); err != nil {
+		if err := api.Encrypt(context.Background(), bytes.NewReader(base), &encrypted, conf); err != nil {
 			t.Fatal(err)
 		}
 		cases = append(cases, struct {
