@@ -81,10 +81,10 @@ func ReadPDF(t *testing.T, data []byte, conf *model.Configuration) *model.Contex
 	return ctx
 }
 
-// AssertNoTemporaryPDFs fails if fn2fm temporary PDF files remain in dir.
+// AssertNoTemporaryPDFs fails if fn2fm temporary files remain in dir.
 func AssertNoTemporaryPDFs(t *testing.T, dir string) {
 	t.Helper()
-	matches, err := filepath.Glob(filepath.Join(dir, ".fn2fm-*.pdf"))
+	matches, err := filepath.Glob(filepath.Join(dir, ".fn2fm-*"))
 	if err != nil || len(matches) != 0 {
 		t.Fatalf("temporary files left: %v, %v", matches, err)
 	}

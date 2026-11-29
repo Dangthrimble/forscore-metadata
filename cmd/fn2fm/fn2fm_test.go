@@ -52,7 +52,7 @@ func TestFN2FMStandaloneCommand(t *testing.T) {
 			path := filepath.Join(dir, name)
 			pdftest.WriteFile(t, path, tc.input)
 			pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(tc.dictionary))
-			cmd := exec.Command(os.Args[0], "-test.run=^TestFN2FMCLIHelper$", "--", name)
+			cmd := exec.Command(os.Args[0], "-test.run=^TestFN2FMCLIHelper$", "--", "--yes", name)
 			cmd.Dir = dir
 			cmd.Env = cliTestEnv(t, "FN2FM_TEST_MAIN=1", "PATH="+dir)
 			output, err := cmd.CombinedOutput()
@@ -82,29 +82,29 @@ func TestFN2FMStandaloneCommand(t *testing.T) {
 	}
 }
 
-func TestFN2FMRenameFailure(t *testing.T) {
+func TestFN2FMLeavesRejectedFilename(t *testing.T) {
 	dir := t.TempDir()
 	name := "Bad Score.pdf"
 	path := filepath.Join(dir, name)
 	source := pdftest.ExistingInfoPDF(false)
 	pdftest.WriteFile(t, path, source)
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
-	if err := os.Mkdir(path+"_rename", 0o755); err != nil {
-		t.Fatal(err)
-	}
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestFN2FMCLIHelper$", "--", name)
 	cmd.Dir = dir
 	cmd.Env = cliTestEnv(t, "FN2FM_TEST_MAIN=1", "PATH="+dir)
 	output, err := cmd.CombinedOutput()
 	if err == nil {
-		t.Fatalf("expected nonzero exit when rename fails\n%s", output)
+		t.Fatalf("expected nonzero exit for rejected filename\n%s", output)
 	}
-	if !strings.Contains(string(output), "unable to rename") {
-		t.Fatalf("missing rename failure diagnostic: %s", output)
+	if !strings.Contains(string(output), "Cannot parse this filename") {
+		t.Fatalf("missing rejection diagnostic: %s", output)
+	}
+	if _, err := os.Lstat(path + "_rename"); !os.IsNotExist(err) {
+		t.Fatal("rejected filename was renamed")
 	}
 	if !bytes.Equal(pdftest.ReadFile(t, path), source) {
-		t.Fatal("failed rename changed or removed the original PDF")
+		t.Fatal("rejected filename changed the PDF")
 	}
 }
 
@@ -121,7 +121,7 @@ func TestFN2FMEmptyKeyCommand(t *testing.T) {
 			source := pdftest.ExistingInfoPDF(false)
 			pdftest.WriteFile(t, path, source)
 			pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
-			cmd := exec.Command(os.Args[0], "-test.run=^TestFN2FMCLIHelper$", "--", name)
+			cmd := exec.Command(os.Args[0], "-test.run=^TestFN2FMCLIHelper$", "--", "--yes", name)
 			cmd.Dir = dir
 			cmd.Env = cliTestEnv(t, "FN2FM_TEST_MAIN=1", "PATH="+dir)
 			if output, err := cmd.CombinedOutput(); err != nil {
@@ -148,7 +148,7 @@ func TestSubjectMode(t *testing.T) {
 		path := filepath.Join(dir, name)
 		pdftest.WriteFile(t, path, pdftest.ExistingInfoPDF(false))
 		pdftest.WriteFile(t, filepath.Join(dir, "names.json"), namesJSON)
-		output, err := runCLI(t, dir, t.TempDir(), name)
+		output, err := runCLI(t, dir, t.TempDir(), "--yes", name)
 		if err != nil {
 			t.Fatalf("command failed: %v\n%s", err, output)
 		}
@@ -168,7 +168,7 @@ func TestSubjectMode(t *testing.T) {
 		pdftest.WriteFile(t, path, pdftest.ExistingInfoPDF(false))
 		pdftest.WriteFile(t, filepath.Join(dir, "names.json"), namesJSON)
 		pdftest.WriteFile(t, filepath.Join(dir, "genres.json"), genresJSON)
-		output, err := runCLI(t, dir, t.TempDir(), "--subject", "genres", name)
+		output, err := runCLI(t, dir, t.TempDir(), "--subject", "genres", "--yes", name)
 		if err != nil {
 			t.Fatalf("command failed: %v\n%s", err, output)
 		}
@@ -190,8 +190,8 @@ func TestSubjectMode(t *testing.T) {
 		pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter","Folk":"Should not be used"}`))
 		pdftest.WriteFile(t, filepath.Join(dir, "genres.json"), genresJSON)
 		output, err := runCLI(t, dir, t.TempDir(), "--subject", "genres", name)
-		if err != nil {
-			t.Fatalf("parse errors exit zero: %v\n%s", err, output)
+		if err == nil {
+			t.Fatalf("expected parse failure to exit nonzero\n%s", output)
 		}
 		if !strings.Contains(string(output), `"Folk" not found`) {
 			t.Fatalf("missing lookup error:\n%s", output)
@@ -211,7 +211,7 @@ func TestSubjectMode(t *testing.T) {
 		pdftest.WriteFile(t, filepath.Join(dir, "genres.json"), genresJSON)
 		pdftest.WriteFile(t, filepath.Join(dir, "fn2fm.json"), []byte(`{"subject":"arrangers"}`))
 		pdftest.WriteFile(t, filepath.Join(cfgDir, "config.json"), []byte(`{"subject":"genres"}`))
-		output, err := runCLI(t, dir, cfgDir, name)
+		output, err := runCLI(t, dir, cfgDir, "--yes", name)
 		if err != nil {
 			t.Fatalf("command failed: %v\n%s", err, output)
 		}
@@ -220,7 +220,7 @@ func TestSubjectMode(t *testing.T) {
 			t.Fatalf("subject=%q, want arranger from library pin", ctx.Subject)
 		}
 
-		output, err = runCLI(t, dir, cfgDir, "--subject", "genres", name)
+		output, err = runCLI(t, dir, cfgDir, "--subject", "genres", "--yes", name)
 		if err != nil {
 			t.Fatalf("flag override failed: %v\n%s", err, output)
 		}
@@ -271,4 +271,44 @@ func runCLI(t *testing.T, dir, cfgDir string, args ...string) ([]byte, error) {
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "FN2FM_TEST_MAIN=1", "PATH="+dir, names.ConfigDirEnv+"="+cfgDir)
 	return cmd.CombinedOutput()
+}
+
+func TestFN2FMPreviewBeforeRefusal(t *testing.T) {
+	dir := t.TempDir()
+	name := "Spirit ~ JoRu_DaFo[Ab]+.pdf"
+	path := filepath.Join(dir, name)
+	source := pdftest.ExistingInfoPDF(false)
+	pdftest.WriteFile(t, path, source)
+	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter","DaFo":"David Hamilton"}`))
+
+	output, err := runCLI(t, dir, t.TempDir(), name)
+	if err == nil {
+		t.Fatalf("expected refusal to exit nonzero\n%s", output)
+	}
+	if !strings.Contains(string(output), `Key: A♭ major  [filename: [Ab]; PDF: keysf:-4, keymi:0]`) {
+		t.Fatalf("missing key preview:\n%s", output)
+	}
+	if !strings.Contains(string(output), "refusing to update without confirmation") {
+		t.Fatalf("missing refusal diagnostic:\n%s", output)
+	}
+	if !bytes.Equal(pdftest.ReadFile(t, path), source) {
+		t.Fatal("refusal changed the PDF")
+	}
+	if _, err := os.Lstat(path + "_original"); !os.IsNotExist(err) {
+		t.Fatal("refusal created a backup")
+	}
+	for _, entry := range mustReadDir(t, dir) {
+		if strings.HasPrefix(entry.Name(), ".fn2fm-") {
+			t.Fatalf("refusal created temporary file %q", entry.Name())
+		}
+	}
+}
+
+func mustReadDir(t *testing.T, dir string) []os.DirEntry {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entries
 }

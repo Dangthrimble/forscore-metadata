@@ -97,7 +97,7 @@ func TestBuiltExecutable(t *testing.T) {
 		source := []byte("This is not a PDF")
 		pdftest.WriteFile(t, path, source)
 		output, err := runBuiltCommand(t, binary, dir, path)
-		if err == nil || !strings.Contains(string(output), "Unable to update") {
+		if err == nil || !strings.Contains(string(output), "Cannot update this PDF") {
 			t.Fatalf("expected a reported write failure: %v\n%s", err, output)
 		}
 		if !bytes.Equal(pdftest.ReadFile(t, path), source) {
@@ -157,7 +157,7 @@ func runBuiltCommand(t *testing.T, binary, dir, path string) ([]byte, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, path)
+	cmd := exec.CommandContext(ctx, binary, "--yes", path)
 	cmd.Dir = dir
 	// Keep Windows system variables, but make external programs unavailable and
 	// isolate any saved dictionary path on the host.

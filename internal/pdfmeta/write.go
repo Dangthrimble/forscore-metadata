@@ -41,39 +41,53 @@ func Configuration() *model.Configuration {
 	return conf
 }
 
-// Write stages and validates an incremental update before replacing
-// the source. The first source is retained as path + "_original", as with ExifTool.
-func Write(path string, metadata Metadata) error {
+// Plan is a validated, ready-to-write metadata update.
+type Plan struct {
+	Path         string
+	PageCount    int
+	BackupPath   string
+	BackupExists bool
+
+	source   []byte
+	ctx      *model.Context
+	conf     *model.Configuration
+	original os.FileInfo
+	metadata Metadata
+}
+
+// Prepare validates a PDF and metadata without changing any files. Write uses
+// the returned plan; a caller can report it and stop.
+func Prepare(path string, metadata Metadata) (*Plan, error) {
 	original, err := os.Lstat(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !original.Mode().IsRegular() {
-		return errors.New("only regular PDF files are supported; symbolic links are not followed")
+		return nil, errors.New("only regular PDF files are supported; symbolic links are not followed")
 	}
 	if original.Mode().Perm()&0222 == 0 {
-		return errors.New("PDF is read-only")
+		return nil, errors.New("PDF is read-only")
 	}
 	source, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	conf := Configuration()
 	ctx, err := api.ReadContext(context.Background(), bytes.NewReader(source), conf)
 	if err != nil {
 		if errors.Is(err, pdfcpu.ErrWrongPassword) || errors.Is(err, pdfcpu.ErrOwnerPasswordRequired) {
-			return errors.New("encrypted/password-protected PDFs are not supported")
+			return nil, errors.New("encrypted/password-protected PDFs are not supported")
 		}
-		return fmt.Errorf("read PDF: %w", err)
+		return nil, fmt.Errorf("read PDF: %w", err)
 	}
 	if ctx.Encrypt != nil {
-		return errors.New("encrypted/password-protected PDFs are not supported")
+		return nil, errors.New("encrypted/password-protected PDFs are not supported")
 	}
 	if ctx.XRefTable.Version() < model.V14 || ctx.XRefTable.Version() > model.V17 {
-		return errors.New("only PDF versions 1.4 through 1.7 are currently supported")
+		return nil, errors.New("only PDF versions 1.4 through 1.7 are currently supported")
 	}
 	if ctx.Read.Hybrid || ctx.Read.RepairOffset != 0 {
-		return errors.New("hybrid or repaired cross-reference data is not supported")
+		return nil, errors.New("hybrid or repaired cross-reference data is not supported")
 	}
 	// Check objects before validation too: a signature need not advertise SigFlags.
 	for _, entry := range ctx.Table {
@@ -82,15 +96,15 @@ func Write(path string, metadata Metadata) error {
 		}
 		if d, ok := entry.Object.(types.Dict); ok {
 			if d["Type"] == types.Name("Sig") || d["Type"] == types.Name("DocTimeStamp") || d["FT"] == types.Name("Sig") {
-				return errors.New("signed PDFs and signature fields are not supported")
+				return nil, errors.New("signed PDFs and signature fields are not supported")
 			}
 		}
 	}
 	if err := api.ValidateContext(context.Background(), ctx); err != nil {
-		return fmt.Errorf("validate input PDF: %w", err)
+		return nil, fmt.Errorf("validate input PDF: %w", err)
 	}
 	if ctx.SignatureExist || ctx.AppendOnly || len(ctx.Signatures) > 0 || ctx.RootDict["Perms"] != nil {
-		return errors.New("signed PDFs and signature permissions are not supported")
+		return nil, errors.New("signed PDFs and signature permissions are not supported")
 	}
 	// Switching cross-reference formats broke Apple readers in the prototype.
 	ctx.WriteXRefStream = ctx.Read.UsingXRefStreams
@@ -101,10 +115,10 @@ func Write(path string, metadata Metadata) error {
 	}
 	info, err := ctx.DereferenceDict(*ctx.Info)
 	if err != nil {
-		return fmt.Errorf("read PDF Info dictionary: %w", err)
+		return nil, fmt.Errorf("read PDF Info dictionary: %w", err)
 	}
 	if info == nil {
-		return errors.New("PDF Info reference does not resolve to a dictionary")
+		return nil, errors.New("PDF Info reference does not resolve to a dictionary")
 	}
 	for key, value := range metadata.Fields() {
 		if value == "" {
@@ -113,32 +127,67 @@ func Write(path string, metadata Metadata) error {
 		}
 		encoded, err := types.EscapedUTF16String(value)
 		if err != nil {
-			return fmt.Errorf("encode %s: %w", key, err)
+			return nil, fmt.Errorf("encode %s: %w", key, err)
 		}
 		info[key] = types.StringLiteral(*encoded)
 	}
 
-	temp, err := os.CreateTemp(filepath.Dir(path), ".fn2fm-*.pdf")
+	backupPath := path + "_original"
+	backupExists := false
+	if info, err := os.Lstat(backupPath); err == nil {
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("existing backup is not a regular file")
+		}
+		backupExists = true
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+
+	return &Plan{
+		Path:         path,
+		PageCount:    ctx.PageCount,
+		BackupPath:   backupPath,
+		BackupExists: backupExists,
+		source:       source,
+		ctx:          ctx,
+		conf:         conf,
+		original:     original,
+		metadata:     metadata,
+	}, nil
+}
+
+// Write stages and validates an incremental update before replacing the source.
+func Write(path string, metadata Metadata) error {
+	plan, err := Prepare(path, metadata)
+	if err != nil {
+		return err
+	}
+	return plan.Write()
+}
+
+func (p *Plan) Write() error {
+
+	temp, err := os.CreateTemp(filepath.Dir(p.Path), ".fn2fm-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary PDF: %w", err)
 	}
 	defer os.Remove(temp.Name())
 	defer temp.Close()
-	if _, err := temp.Write(source); err != nil {
+	if _, err := temp.Write(p.source); err != nil {
 		return fmt.Errorf("copy PDF: %w", err)
 	}
-	offset := int64(len(source))
+	offset := int64(len(p.source))
 	// A final %%EOF comment without a newline must not swallow the new object.
-	if len(source) > 0 && source[len(source)-1] != '\n' && source[len(source)-1] != '\r' {
+	if len(p.source) > 0 && p.source[len(p.source)-1] != '\n' && p.source[len(p.source)-1] != '\r' {
 		if _, err := temp.WriteString("\n"); err != nil {
 			return err
 		}
 		offset++
 	}
-	ctx.Write.Increment = true
-	ctx.Write.Offset = offset
-	ctx.Write.IncrementWithObjNr(ctx.Info.ObjectNumber.Value())
-	if err := api.WriteIncr(context.Background(), ctx, temp, conf); err != nil {
+	p.ctx.Write.Increment = true
+	p.ctx.Write.Offset = offset
+	p.ctx.Write.IncrementWithObjNr(p.ctx.Info.ObjectNumber.Value())
+	if err := api.WriteIncr(context.Background(), p.ctx, temp, p.conf); err != nil {
 		return fmt.Errorf("write PDF metadata: %w", err)
 	}
 	if err := temp.Sync(); err != nil {
@@ -148,13 +197,13 @@ func Write(path string, metadata Metadata) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	if err := validatePDFUpdate(temp.Name(), source, ctx.PageCount, metadata); err != nil {
+	if err := validatePDFUpdate(temp.Name(), p.source, p.ctx.PageCount, p.metadata); err != nil {
 		return err
 	}
-	if err := os.Chmod(temp.Name(), original.Mode().Perm()); err != nil {
+	if err := os.Chmod(temp.Name(), p.original.Mode().Perm()); err != nil {
 		return fmt.Errorf("preserve file permissions: %w", err)
 	}
-	return replacePDFFile(path, temp.Name(), source, original, os.Rename)
+	return replacePDFFile(p.Path, temp.Name(), p.source, p.original, os.Rename)
 }
 
 func validatePDFUpdate(path string, source []byte, pages int, metadata Metadata) error {
