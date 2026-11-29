@@ -48,6 +48,11 @@ already exists, it is retained unchanged and reported as such.
 The preview is always shown before writing. Decline the confirmation to stop
 without changing anything; use `--yes` to skip the prompt for scripts.
 
+If the four PDF Info values already match, fn2fm reports that the file is
+already up to date and does not append another revision. Use `--compact` to
+rewrite the PDF and remove old incremental revisions; this is opt-in and keeps
+the usual original backup.
+
 `--version` prints `fn2fm <version>` and exits `0`. It does not need a dictionary or a PDF. A program installed with `go install` prints the module version. A local build prints `dev`. A release archive prints its tag.
 
 Exit status is `0` on success or when the user declines with no rejected

@@ -192,3 +192,56 @@ func TestMetadataKeywords(t *testing.T) {
 		}
 	}
 }
+
+func TestNoOpAndCompact(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Score.pdf")
+	source := pdftest.ExistingInfoPDF(false)
+	pdftest.WriteFile(t, path, source)
+
+	for _, title := range []string{"First", "Second", "Third"} {
+		if err := Write(path, Metadata{Title: title, Author: "Author"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	metadata := Metadata{Title: "Third", Author: "Author"}
+	plan, err := Prepare(path, metadata, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.NoChange {
+		t.Fatal("expected metadata to be reported as unchanged")
+	}
+	beforeSize := len(pdftest.ReadFile(t, path))
+	if err := plan.Write(); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(pdftest.ReadFile(t, path)); got != beforeSize {
+		t.Fatalf("no-op write changed file size from %d to %d", beforeSize, got)
+	}
+
+	plan, err = Prepare(path, metadata, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.NoChange || !plan.Compact {
+		t.Fatalf("unexpected compact plan: %+v", plan)
+	}
+	if err := plan.Write(); err != nil {
+		t.Fatal(err)
+	}
+	afterSize := len(pdftest.ReadFile(t, path))
+	if afterSize >= beforeSize {
+		t.Fatalf("compaction did not reduce size: before %d after %d", beforeSize, afterSize)
+	}
+	ctx := pdftest.ReadPDF(t, pdftest.ReadFile(t, path), Configuration())
+	info, err := ctx.DereferenceDict(*ctx.Info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := ctx.DereferenceText(info["Title"]); got != "Third" {
+		t.Fatalf("compacted title = %q", got)
+	}
+	if !bytes.Equal(pdftest.ReadFile(t, path+"_original"), source) {
+		t.Fatal("compaction changed the first backup")
+	}
+}

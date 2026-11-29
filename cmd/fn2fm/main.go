@@ -119,12 +119,12 @@ func main() {
 
 	results := make([]fileResult, 0, len(expanded))
 	for _, file := range expanded {
-		result := processFile(file, abbreviations, slotDict, slotLabel)
+		result := processFile(file, abbreviations, slotDict, slotLabel, flags.compact)
 		printResult(result, slotLabel)
 		results = append(results, result)
 	}
 
-	rejected, failed := 0, 0
+	rejected, failed, upToDate := 0, 0, 0
 	var ready []fileResult
 	for _, result := range results {
 		switch {
@@ -133,18 +133,23 @@ func main() {
 		case result.pdfErr != "":
 			failed++
 		case result.plan != nil:
-			ready = append(ready, result)
+			if result.plan.NoChange && !result.plan.Compact {
+				upToDate++
+			} else {
+				ready = append(ready, result)
+			}
 		}
 	}
 
 	if len(ready) == 0 {
-		fmt.Printf("No PDFs updated; %d rejected; %d failed.\n", rejected, failed)
+		fmt.Printf("No PDFs updated; %d already up to date; %d rejected; %d failed.\n", upToDate, rejected, failed)
 		if rejected+failed > 0 {
 			os.Exit(1)
 		}
 		return
 	}
 
+	fmt.Printf("%d PDF(s) need updating; %d already up to date; %d rejected; %d failed.\n", len(ready), upToDate, rejected, failed)
 	if !flags.yes {
 		if !stdinIsTerminal() {
 			fmt.Fprintln(os.Stderr, "fn2fm: refusing to update without confirmation; use --yes")
@@ -164,21 +169,30 @@ func main() {
 		}
 	}
 
-	updated := 0
+	updated, compacted := 0, 0
 	for _, result := range ready {
 		if err := result.plan.Write(); err != nil {
 			fmt.Printf("  ERROR: unable to update %q: %v\n", result.path, err)
 			failed++
 			continue
 		}
+		action := "Updated PDF metadata"
+		if result.plan.Compact {
+			if result.plan.NoChange {
+				action = "Compacted PDF; metadata already up to date"
+			} else {
+				action = "Updated and compacted PDF metadata"
+			}
+			compacted++
+		}
 		if result.plan.BackupExists {
-			fmt.Printf("  Updated PDF metadata: %q; existing original retained: %q\n", result.path, result.plan.BackupPath)
+			fmt.Printf("  %s: %q; existing original retained: %q\n", action, result.path, result.plan.BackupPath)
 		} else {
-			fmt.Printf("  Updated PDF metadata: %q; original retained as: %q\n", result.path, result.plan.BackupPath)
+			fmt.Printf("  %s: %q; original retained as: %q\n", action, result.path, result.plan.BackupPath)
 		}
 		updated++
 	}
-	fmt.Printf("Updated %d PDF(s); %d rejected; %d failed.\n", updated, rejected, failed)
+	fmt.Printf("Updated %d PDF(s); compacted %d; %d already up to date; %d rejected; %d failed.\n", updated, compacted, upToDate, rejected, failed)
 	if rejected+failed > 0 {
 		os.Exit(1)
 	}
@@ -193,7 +207,7 @@ type fileResult struct {
 	pdfErr   string
 }
 
-func processFile(path string, composers, subjects map[string]string, subjectLabel string) fileResult {
+func processFile(path string, composers, subjects map[string]string, subjectLabel string, compact bool) fileResult {
 	result := fileResult{path: path}
 	parsed, problems := filename.Parse(path, composers, subjects, subjectLabel)
 	if len(problems) > 0 {
@@ -209,7 +223,7 @@ func processFile(path string, composers, subjects map[string]string, subjectLabe
 		Subject:  parsed.Subject,
 		Keywords: pdfmeta.Keywords(parsed.Key.PDFMetadata, parsed.Accompaniment),
 	}
-	plan, err := pdfmeta.Prepare(path, result.metadata)
+	plan, err := pdfmeta.Prepare(path, result.metadata, compact)
 	if err != nil {
 		result.pdfErr = err.Error()
 		return result
@@ -252,12 +266,23 @@ func printResult(result fileResult, subjectLabel string) {
 		return
 	}
 	if result.plan != nil {
+		if result.plan.NoChange && !result.plan.Compact {
+			fmt.Println("  Already up to date; no update needed.")
+			return
+		}
 		if result.plan.BackupExists {
 			fmt.Printf("  Existing original retained: %q\n", result.plan.BackupPath)
 		} else {
 			fmt.Printf("  Original will be retained as: %q\n", result.plan.BackupPath)
 		}
-		fmt.Println("  Ready to update PDF metadata.")
+		switch {
+		case result.plan.NoChange:
+			fmt.Println("  Would compact the PDF; metadata already up to date.")
+		case result.plan.Compact:
+			fmt.Println("  Would update metadata and compact the PDF.")
+		default:
+			fmt.Println("  Ready to update PDF metadata.")
+		}
 	}
 }
 
@@ -279,6 +304,7 @@ type runFlags struct {
 	names   string
 	genres  string
 	subject string
+	compact bool
 	yes     bool
 }
 
@@ -308,6 +334,8 @@ func parseArgs(args []string) (runFlags, []string) {
 			flags.genres = strings.TrimPrefix(arg, "--genres=")
 		case strings.HasPrefix(arg, "--subject="):
 			flags.subject = strings.TrimPrefix(arg, "--subject=")
+		case arg == "--compact":
+			flags.compact = true
 		case arg == "--yes" || arg == "-y":
 			flags.yes = true
 		case arg == "--help" || arg == "-h":
@@ -392,7 +420,7 @@ func runSubject(args []string) error {
 
 func printUsage() {
 	fmt.Fprintf(os.Stderr, `Usage:
-  fn2fm [--names path] [--genres path] [--subject arrangers|genres] [--yes] [file ...]
+  fn2fm [--names path] [--genres path] [--subject arrangers|genres] [--compact] [--yes] [file ...]
   fn2fm names [path]
   fn2fm genres [path]
   fn2fm subject [arrangers|genres] [--library]
@@ -404,6 +432,7 @@ the PDF files directly inside it.
 
 The preview is always shown before writing. --yes skips the interactive update
 confirmation; non-interactive use without --yes refuses to write.
+--compact rewrites each PDF to remove old incremental revisions.
 
 Loads composer abbreviations from names.json in the current folder, a path saved
 via the names editor, or --names for a single run. PDF Subject is arrangers by

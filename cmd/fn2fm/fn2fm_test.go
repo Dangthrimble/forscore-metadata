@@ -312,3 +312,73 @@ func mustReadDir(t *testing.T, dir string) []os.DirEntry {
 	}
 	return entries
 }
+
+func TestFN2FMNoOpSecondRun(t *testing.T) {
+	dir := t.TempDir()
+	name := "Score ~ JoRu[C].pdf"
+	path := filepath.Join(dir, name)
+	pdftest.WriteFile(t, path, pdftest.ExistingInfoPDF(false))
+	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
+
+	if output, err := runCLI(t, dir, t.TempDir(), "--yes", name); err != nil {
+		t.Fatalf("first update failed: %v\n%s", err, output)
+	}
+	first := pdftest.ReadFile(t, path)
+	backup := pdftest.ReadFile(t, path+"_original")
+	output, err := runCLI(t, dir, t.TempDir(), "--yes", name)
+	if err != nil {
+		t.Fatalf("second update failed: %v\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "Already up to date") {
+		t.Fatalf("missing no-op message:\n%s", output)
+	}
+	if !bytes.Equal(pdftest.ReadFile(t, path), first) {
+		t.Fatal("no-op run changed the PDF")
+	}
+	if !bytes.Equal(pdftest.ReadFile(t, path+"_original"), backup) {
+		t.Fatal("no-op run changed the backup")
+	}
+}
+
+func TestFN2FMCompact(t *testing.T) {
+	dir := t.TempDir()
+	name := "Score ~ JoRu[C].pdf"
+	path := filepath.Join(dir, name)
+	pdftest.WriteFile(t, path, pdftest.ExistingInfoPDF(false))
+	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
+
+	if output, err := runCLI(t, dir, t.TempDir(), "--yes", name); err != nil {
+		t.Fatalf("initial update failed: %v\n%s", err, output)
+	}
+	output, err := runCLI(t, dir, t.TempDir(), "--compact", "--yes", name)
+	if err != nil {
+		t.Fatalf("compact failed: %v\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "Compacted PDF; metadata already up to date") {
+		t.Fatalf("missing compaction message:\n%s", output)
+	}
+	ctx := pdftest.ReadPDF(t, pdftest.ReadFile(t, path), pdfmeta.Configuration())
+	if ctx.Title != "Score ~ JoRu[C]" || ctx.Author != "John Rutter" {
+		t.Fatalf("compacted metadata: title=%q author=%q", ctx.Title, ctx.Author)
+	}
+}
+
+func TestFN2FMCompactWithMetadataChange(t *testing.T) {
+	dir := t.TempDir()
+	name := "Score ~ JoRu[C]+.pdf"
+	path := filepath.Join(dir, name)
+	pdftest.WriteFile(t, path, pdftest.ExistingInfoPDF(false))
+	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
+
+	output, err := runCLI(t, dir, t.TempDir(), "--compact", "--yes", name)
+	if err != nil {
+		t.Fatalf("compact failed: %v\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "Updated and compacted PDF metadata") {
+		t.Fatalf("missing compaction message:\n%s", output)
+	}
+	ctx := pdftest.ReadPDF(t, pdftest.ReadFile(t, path), pdfmeta.Configuration())
+	if ctx.Title != "Score ~ JoRu[C]+" || ctx.Author != "John Rutter" || ctx.Keywords != "keysf:0, keymi:0, With Accompaniment" {
+		t.Fatalf("compacted metadata: title=%q author=%q keywords=%q", ctx.Title, ctx.Author, ctx.Keywords)
+	}
+}
