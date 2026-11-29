@@ -821,3 +821,12 @@ packaging, licensing and update review; it was not adopted.
   non-mutating checks without creating backups or temporary files.
 - Temporary staging files now use a `.tmp` suffix, so PDF readers and folder
   watchers do not prompt to open them during an update.
+
+## No-op updates and optional compaction (29 November 2026)
+
+- `Prepare` now compares the four Info values with the requested metadata. If
+  they match, no revision, backup or temporary file is created.
+- Added opt-in `--compact`, which rewrites the PDF through `api.WriteContext`,
+  removes old incremental revisions, verifies page count and metadata, and keeps
+  the first original backup.
+- XMP remains preserved and is not synchronised.

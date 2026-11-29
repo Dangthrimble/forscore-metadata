@@ -123,8 +123,11 @@ filename and contents; the command reports the error and exits with a nonzero
 status if any file is rejected or any PDF update fails. Rejected filenames are
 never renamed automatically.
 
-Each update is written to a temporary file in the PDF's folder and verified before
-replacing the PDF. The first original is saved as `<filename>.pdf_original`;
+By default each update is written incrementally to a temporary file in the PDF's
+folder and verified before replacing the PDF. Files whose Info metadata already
+matches are left untouched. `--compact` rewrites the whole PDF to remove old
+incremental revisions; it is opt-in and uses the same temporary-file and
+verification process. The first original is saved as `<filename>.pdf_original`;
 an existing regular backup is kept without being overwritten. The folder must
 be writable, and symbolic links are not followed. Close other PDF editors before
 processing the file. Basic file permissions are retained; filesystem timestamps,
@@ -132,7 +135,8 @@ extended attributes and ACLs are not copied to the replacement.
 
 Only the PDF Info Title, Author, Subject and Keywords are updated. An absent
 composer, arranger or genre, key or accompaniment removes the corresponding metadata
-where applicable. Existing PDF dates, Producer and XMP are preserved. Acrobat
+where applicable. Existing PDF dates, Producer and XMP are preserved; XMP is not
+synchronised, including when `--compact` is used. Acrobat
 may therefore continue to display older XMP values, as it did with the legacy
 ExifTool workflow. Incremental updates retain previous PDF revisions; this is
 not a method for permanently erasing old metadata.

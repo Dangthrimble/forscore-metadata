@@ -47,6 +47,8 @@ type Plan struct {
 	PageCount    int
 	BackupPath   string
 	BackupExists bool
+	NoChange     bool
+	Compact      bool
 
 	source   []byte
 	ctx      *model.Context
@@ -57,7 +59,7 @@ type Plan struct {
 
 // Prepare validates a PDF and metadata without changing any files. Write uses
 // the returned plan; a caller can report it and stop.
-func Prepare(path string, metadata Metadata) (*Plan, error) {
+func Prepare(path string, metadata Metadata, compact bool) (*Plan, error) {
 	original, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -108,28 +110,31 @@ func Prepare(path string, metadata Metadata) (*Plan, error) {
 	}
 	// Switching cross-reference formats broke Apple readers in the prototype.
 	ctx.WriteXRefStream = ctx.Read.UsingXRefStreams
-	if ctx.Info == nil {
-		entry := model.NewXRefTableEntryGen0(types.NewDict())
-		number := ctx.InsertNew(*entry)
-		ctx.Info = types.NewIndirectRef(number, 0)
-	}
-	info, err := ctx.DereferenceDict(*ctx.Info)
-	if err != nil {
-		return nil, fmt.Errorf("read PDF Info dictionary: %w", err)
-	}
-	if info == nil {
-		return nil, errors.New("PDF Info reference does not resolve to a dictionary")
-	}
-	for key, value := range metadata.Fields() {
-		if value == "" {
-			delete(info, key)
-			continue
+	noChange := metadataMatches(ctx, metadata)
+	if !noChange {
+		if ctx.Info == nil {
+			entry := model.NewXRefTableEntryGen0(types.NewDict())
+			number := ctx.InsertNew(*entry)
+			ctx.Info = types.NewIndirectRef(number, 0)
 		}
-		encoded, err := types.EscapedUTF16String(value)
+		info, err := ctx.DereferenceDict(*ctx.Info)
 		if err != nil {
-			return nil, fmt.Errorf("encode %s: %w", key, err)
+			return nil, fmt.Errorf("read PDF Info dictionary: %w", err)
 		}
-		info[key] = types.StringLiteral(*encoded)
+		if info == nil {
+			return nil, errors.New("PDF Info reference does not resolve to a dictionary")
+		}
+		for key, value := range metadata.Fields() {
+			if value == "" {
+				delete(info, key)
+				continue
+			}
+			encoded, err := types.EscapedUTF16String(value)
+			if err != nil {
+				return nil, fmt.Errorf("encode %s: %w", key, err)
+			}
+			info[key] = types.StringLiteral(*encoded)
+		}
 	}
 
 	backupPath := path + "_original"
@@ -148,6 +153,8 @@ func Prepare(path string, metadata Metadata) (*Plan, error) {
 		PageCount:    ctx.PageCount,
 		BackupPath:   backupPath,
 		BackupExists: backupExists,
+		NoChange:     noChange,
+		Compact:      compact,
 		source:       source,
 		ctx:          ctx,
 		conf:         conf,
@@ -158,7 +165,7 @@ func Prepare(path string, metadata Metadata) (*Plan, error) {
 
 // Write stages and validates an incremental update before replacing the source.
 func Write(path string, metadata Metadata) error {
-	plan, err := Prepare(path, metadata)
+	plan, err := Prepare(path, metadata, false)
 	if err != nil {
 		return err
 	}
@@ -166,7 +173,16 @@ func Write(path string, metadata Metadata) error {
 }
 
 func (p *Plan) Write() error {
+	if p.NoChange && !p.Compact {
+		return nil
+	}
+	if p.Compact {
+		return p.writeCompact()
+	}
+	return p.writeIncremental()
+}
 
+func (p *Plan) writeIncremental() error {
 	temp, err := os.CreateTemp(filepath.Dir(p.Path), ".fn2fm-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary PDF: %w", err)
@@ -204,6 +220,76 @@ func (p *Plan) Write() error {
 		return fmt.Errorf("preserve file permissions: %w", err)
 	}
 	return replacePDFFile(p.Path, temp.Name(), p.source, p.original, os.Rename)
+}
+
+func (p *Plan) writeCompact() error {
+	temp, err := os.CreateTemp(filepath.Dir(p.Path), ".fn2fm-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temporary PDF: %w", err)
+	}
+	defer os.Remove(temp.Name())
+	defer temp.Close()
+
+	if err := api.WriteContext(context.Background(), p.ctx, temp); err != nil {
+		return fmt.Errorf("write compact PDF: %w", err)
+	}
+	if err := temp.Sync(); err != nil {
+		return fmt.Errorf("flush temporary PDF: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := validateCompactUpdate(temp.Name(), p.ctx.PageCount, p.metadata); err != nil {
+		return err
+	}
+	if err := os.Chmod(temp.Name(), p.original.Mode().Perm()); err != nil {
+		return fmt.Errorf("preserve file permissions: %w", err)
+	}
+	return replacePDFFile(p.Path, temp.Name(), p.source, p.original, os.Rename)
+}
+
+func metadataMatches(ctx *model.Context, metadata Metadata) bool {
+	want := metadata.Fields()
+	if ctx.Info == nil {
+		for _, value := range want {
+			if value != "" {
+				return false
+			}
+		}
+		return true
+	}
+	info, err := ctx.DereferenceDict(*ctx.Info)
+	if err != nil || info == nil {
+		return false
+	}
+	for key, wantValue := range want {
+		current := ""
+		if value, ok := info[key]; ok {
+			current, err = ctx.DereferenceText(value)
+			if err != nil {
+				return false
+			}
+		}
+		if current != wantValue {
+			return false
+		}
+	}
+	return true
+}
+
+func validateCompactUpdate(path string, pages int, metadata Metadata) error {
+	updated, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	ctx, err := api.ReadAndValidate(context.Background(), bytes.NewReader(updated), Configuration())
+	if err != nil {
+		return fmt.Errorf("validate compacted PDF: %w", err)
+	}
+	if ctx.PageCount != pages || !metadataMatches(ctx, metadata) {
+		return errors.New("PDF verification failed: page count or metadata changed unexpectedly")
+	}
+	return nil
 }
 
 func validatePDFUpdate(path string, source []byte, pages int, metadata Metadata) error {
