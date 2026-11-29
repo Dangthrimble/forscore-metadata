@@ -50,7 +50,7 @@ func Expand(args []string) ([]string, error) {
 			if err := add(arg); err != nil {
 				return nil, err
 			}
-		case os.IsNotExist(err) && hasGlobMeta(arg):
+		case err != nil && hasGlobMeta(arg):
 			matches, err := globPDFs(arg)
 			if err != nil {
 				return nil, err
