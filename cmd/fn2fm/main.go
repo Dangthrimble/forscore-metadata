@@ -18,12 +18,17 @@ Usage:
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"strings"
 
+	"golang.org/x/term"
+
+	"github.com/Dangthrimble/forscore-metadata/internal/filelist"
 	"github.com/Dangthrimble/forscore-metadata/internal/filename"
 	"github.com/Dangthrimble/forscore-metadata/internal/names"
 	"github.com/Dangthrimble/forscore-metadata/internal/namesedit"
@@ -102,76 +107,179 @@ func main() {
 		slotLabel = "Genre(s)"
 	}
 
-	var failed bool
-	for _, file := range files {
-		fmt.Printf("Parsing %q...\n", file)
-		fn, err := filename.ValidateFilenameAndExtension(file)
-		if err != nil {
-			fmt.Printf("  ERROR: %v\n", err)
-			if !renameRejectedFile(file) {
-				failed = true
-			}
-			continue
-		}
-
-		md, err := filename.ValidateMetadataTags(fn)
-		if err != nil {
-			fmt.Printf("  ERROR: %v\n", err)
-			if !renameRejectedFile(file) {
-				failed = true
-			}
-			continue
-		}
-
-		comp, err := filename.ParseComposers(md, abbreviations)
-		if err != nil {
-			fmt.Printf("  ERROR: %v\n", err)
-			continue
-		}
-
-		// The underscore slot is arrangers or genres; slotDict selects which.
-		subject, err := filename.ParseArrangers(md, slotDict)
-		if err != nil {
-			fmt.Printf("  ERROR: %v\n", err)
-			continue
-		}
-
-		key, err := filename.ParseKey(md)
-		if err != nil {
-			fmt.Printf("  ERROR: %v\n", err)
-			continue
-		}
-
-		acc, err := filename.ParseAccompaniment(md)
-		if err != nil {
-			fmt.Printf("  ERROR: %v\n", err)
-			continue
-		}
-
-		fmt.Printf("    Composer(s): %q\n", comp)
-		fmt.Printf("    %s: %q\n", slotLabel, subject)
-		fmt.Printf("            Key: %q\n", key)
-		fmt.Printf("  Accompaniment: %q\n\n", acc)
-
-		err = pdfmeta.Write(file, pdfmeta.Metadata{
-			Title: fn, Author: comp, Subject: subject, Keywords: pdfmeta.Keywords(key, acc),
-		})
-		if err != nil {
-			log.Printf("Unable to update %q: %v", file, err)
-			failed = true
-			continue
-		}
-		fmt.Printf("  Updated PDF metadata\n")
-	}
-	if failed {
+	expanded, err := filelist.Expand(files)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fn2fm: %v\n", err)
 		os.Exit(1)
 	}
+	if len(expanded) == 0 {
+		fmt.Fprintln(os.Stderr, "fn2fm: no input files")
+		os.Exit(2)
+	}
+
+	results := make([]fileResult, 0, len(expanded))
+	for _, file := range expanded {
+		result := processFile(file, abbreviations, slotDict, slotLabel)
+		printResult(result, slotLabel)
+		results = append(results, result)
+	}
+
+	rejected, failed := 0, 0
+	var ready []fileResult
+	for _, result := range results {
+		switch {
+		case len(result.problems) > 0:
+			rejected++
+		case result.pdfErr != "":
+			failed++
+		case result.plan != nil:
+			ready = append(ready, result)
+		}
+	}
+
+	if len(ready) == 0 {
+		fmt.Printf("No PDFs updated; %d rejected; %d failed.\n", rejected, failed)
+		if rejected+failed > 0 {
+			os.Exit(1)
+		}
+		return
+	}
+
+	if !flags.yes {
+		if !stdinIsTerminal() {
+			fmt.Fprintln(os.Stderr, "fn2fm: refusing to update without confirmation; use --yes")
+			os.Exit(1)
+		}
+		ok, err := confirm(fmt.Sprintf("Update %d PDFs? [y/N] ", len(ready)))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fn2fm: %v\n", err)
+			os.Exit(1)
+		}
+		if !ok {
+			fmt.Println("No files updated.")
+			if rejected+failed > 0 {
+				os.Exit(1)
+			}
+			return
+		}
+	}
+
+	updated := 0
+	for _, result := range ready {
+		if err := result.plan.Write(); err != nil {
+			fmt.Printf("  ERROR: unable to update %q: %v\n", result.path, err)
+			failed++
+			continue
+		}
+		if result.plan.BackupExists {
+			fmt.Printf("  Updated PDF metadata: %q; existing original retained: %q\n", result.path, result.plan.BackupPath)
+		} else {
+			fmt.Printf("  Updated PDF metadata: %q; original retained as: %q\n", result.path, result.plan.BackupPath)
+		}
+		updated++
+	}
+	fmt.Printf("Updated %d PDF(s); %d rejected; %d failed.\n", updated, rejected, failed)
+	if rejected+failed > 0 {
+		os.Exit(1)
+	}
+}
+
+type fileResult struct {
+	path     string
+	parsed   *filename.Parsed
+	metadata pdfmeta.Metadata
+	plan     *pdfmeta.Plan
+	problems []string
+	pdfErr   string
+}
+
+func processFile(path string, composers, subjects map[string]string, subjectLabel string) fileResult {
+	result := fileResult{path: path}
+	parsed, problems := filename.Parse(path, composers, subjects, subjectLabel)
+	if len(problems) > 0 {
+		for _, problem := range problems {
+			result.problems = append(result.problems, problem.Error())
+		}
+		return result
+	}
+	result.parsed = parsed
+	result.metadata = pdfmeta.Metadata{
+		Title:    parsed.Stem,
+		Author:   parsed.Composers,
+		Subject:  parsed.Subject,
+		Keywords: pdfmeta.Keywords(parsed.Key.PDFMetadata, parsed.Accompaniment),
+	}
+	plan, err := pdfmeta.Prepare(path, result.metadata)
+	if err != nil {
+		result.pdfErr = err.Error()
+		return result
+	}
+	result.plan = plan
+	return result
+}
+
+func printResult(result fileResult, subjectLabel string) {
+	defer fmt.Println()
+	fmt.Printf("Parsing %q...\n", result.path)
+	if len(result.problems) > 0 {
+		fmt.Println("  Cannot parse this filename:")
+		for _, problem := range result.problems {
+			fmt.Printf("    - %s\n", problem)
+		}
+		return
+	}
+	if result.parsed == nil {
+		return
+	}
+
+	fmt.Printf("    Composer(s): %q\n", result.parsed.Composers)
+	fmt.Printf("    %s: %q\n", subjectLabel, result.parsed.Subject)
+	rawKey := result.parsed.Key.Raw
+	if rawKey == "" {
+		rawKey = "[]"
+	} else {
+		rawKey = "[" + rawKey + "]"
+	}
+	pdfKey := result.parsed.Key.PDFMetadata
+	if pdfKey == "" {
+		pdfKey = "none"
+	}
+	fmt.Printf("            Key: %s  [filename: %s; PDF: %s]\n", result.parsed.Key.Display, rawKey, pdfKey)
+	fmt.Printf("  Accompaniment: %q\n", result.parsed.Accompaniment)
+
+	if result.pdfErr != "" {
+		fmt.Printf("  Cannot update this PDF: %s\n", result.pdfErr)
+		return
+	}
+	if result.plan != nil {
+		if result.plan.BackupExists {
+			fmt.Printf("  Existing original retained: %q\n", result.plan.BackupPath)
+		} else {
+			fmt.Printf("  Original will be retained as: %q\n", result.plan.BackupPath)
+		}
+		fmt.Println("  Ready to update PDF metadata.")
+	}
+}
+
+func stdinIsTerminal() bool {
+	return term.IsTerminal(int(os.Stdin.Fd()))
+}
+
+func confirm(question string) (bool, error) {
+	fmt.Print(question)
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return false, err
+	}
+	answer := strings.ToLower(strings.TrimSpace(line))
+	return answer == "y" || answer == "yes", nil
 }
 
 type runFlags struct {
 	names   string
 	genres  string
 	subject string
+	yes     bool
 }
 
 func parseArgs(args []string) (runFlags, []string) {
@@ -200,6 +308,8 @@ func parseArgs(args []string) (runFlags, []string) {
 			flags.genres = strings.TrimPrefix(arg, "--genres=")
 		case strings.HasPrefix(arg, "--subject="):
 			flags.subject = strings.TrimPrefix(arg, "--subject=")
+		case arg == "--yes" || arg == "-y":
+			flags.yes = true
 		case arg == "--help" || arg == "-h":
 			printUsage()
 			os.Exit(0)
@@ -282,11 +392,18 @@ func runSubject(args []string) error {
 
 func printUsage() {
 	fmt.Fprintf(os.Stderr, `Usage:
-  fn2fm [--names path] [--genres path] [--subject arrangers|genres] [file ...]
+  fn2fm [--names path] [--genres path] [--subject arrangers|genres] [--yes] [file ...]
   fn2fm names [path]
   fn2fm genres [path]
   fn2fm subject [arrangers|genres] [--library]
   fn2fm --version
+
+Files may be explicit paths, directories, or quoted glob patterns such as '*.pdf'.
+Unquoted *.pdf is expanded by the shell before fn2fm runs. A directory contributes
+the PDF files directly inside it.
+
+The preview is always shown before writing. --yes skips the interactive update
+confirmation; non-interactive use without --yes refuses to write.
 
 Loads composer abbreviations from names.json in the current folder, a path saved
 via the names editor, or --names for a single run. PDF Subject is arrangers by
@@ -294,16 +411,4 @@ default (Cambrensis uses that slot for arrangers, not genres). Choose genres
 with --subject, a saved user setting, or ./fn2fm.json. Genres mode loads
 genres.json the same way, and only then.
 `)
-}
-
-// renameRejectedFile moves a filename/tag validation failure aside with the
-// existing `_rename` suffix. It reports rename failures and returns false when
-// the move did not succeed.
-func renameRejectedFile(file string) bool {
-	target := file + "_rename"
-	if err := os.Rename(file, target); err != nil {
-		fmt.Printf("  ERROR: unable to rename %q to %q: %v\n", file, target, err)
-		return false
-	}
-	return true
 }

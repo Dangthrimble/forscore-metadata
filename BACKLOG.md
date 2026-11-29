@@ -9,9 +9,7 @@ current usage starts in [README.md](README.md), with detail in
 
 ## Reliability and command-line behaviour
 
-- Add command-line help and consider a dry-run option and a success/failure
-  summary. Keep these as proposals until their behaviour is defined.
-- Make wildcard/glob handling consistent across macOS and Windows shells.
+- Revisit per-file confirmation if batch confirmation proves insufficient.
 - Extend the existing regression and integration tests as behaviour changes.
   Standalone command and built-executable tests already exist; do not replace
   the suite wholesale or treat integration testing as entirely absent.

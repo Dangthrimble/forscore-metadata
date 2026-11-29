@@ -27,20 +27,16 @@ const (
 // filenames and returns the stem (filename without the .pdf extension).
 func ValidateFilenameAndExtension(pathWithExt string) (string, error) {
 
-	var (
-		ok   bool
-		stem string // Song's filename without the path but including no extension
-	)
-
 	// Only the filename is required, so any path prefixing the filename needs
 	// to be removed.
 	pathWithExt = filepath.Base(pathWithExt)
 
-	// If the file doesn't end with validExtension, it is not a suitable file.
-	stem, ok = strings.CutSuffix(pathWithExt, validExtension)
-	if !ok {
+	// The extension is case-insensitive on the filesystems most users have.
+	ext := filepath.Ext(pathWithExt)
+	if !strings.EqualFold(ext, validExtension) {
 		return "", fmt.Errorf("%q is not a PDF file", pathWithExt)
 	}
+	stem := strings.TrimSuffix(pathWithExt, ext)
 
 	// If the filename has leading or trailing spaces, it may not be supported
 	// by cloud storage.
@@ -57,15 +53,21 @@ func ValidateFilenameAndExtension(pathWithExt string) (string, error) {
 	// To avoid any complications with internationalisation, ensure the filename
 	// is composed of 7-bit ASCII printable characters, excluding
 	// charactersToAvoid.
+	var invalid []string
+	seen := map[rune]bool{}
 	for i, w := 0, 0; i < len(stem); i += w {
-		rune, width := utf8.DecodeRuneInString(stem[i:])
-		if (rune < minPrintASCII) || (rune > maxPrintASCII) {
-			return "", fmt.Errorf("%q is not a valid character in %q", rune, stem)
-		}
-		if strings.Contains(charactersToAvoid, string(rune)) {
-			return "", fmt.Errorf("%q is not a valid character in %q", rune, stem)
-		}
+		r, width := utf8.DecodeRuneInString(stem[i:])
 		w = width
+		if (r >= minPrintASCII && r <= maxPrintASCII) && !strings.ContainsRune(charactersToAvoid, r) {
+			continue
+		}
+		if !seen[r] {
+			seen[r] = true
+			invalid = append(invalid, fmt.Sprintf("%q at position %d", string(r), i+1))
+		}
+	}
+	if len(invalid) > 0 {
+		return "", fmt.Errorf("%q contains invalid characters: %s", stem, strings.Join(invalid, ", "))
 	}
 
 	return stem, nil
@@ -159,75 +161,97 @@ func lookupAbbreviation(abbreviation string, abbreviations map[string]string) (s
 	return strings.TrimSpace(name), nil
 }
 
-func ParseKey(metadata string) (string, error) {
+// KeyInfo describes the key signature requested by the filename and the PDF
+// metadata that will represent it.
+type KeyInfo struct {
+	Raw         string
+	Display     string
+	PDFMetadata string
+}
 
-	var (
-		ok            bool
-		splitMetadata []string // Metadata split into slices
-		key           string   // Song's initial key signature
-	)
+var keyInfos = buildKeyInfos()
 
-	keys := map[string]string{
-		"":    "", // No key specified, for example for an atonal score.
-		"Cb":  "keysf:-7, keymi:0",
-		"Abm": "keysf:-7, keymi:1",
-		"Gb":  "keysf:-6, keymi:0",
-		"Ebm": "keysf:-6, keymi:1",
-		"Db":  "keysf:-5, keymi:0",
-		"Bbm": "keysf:-5, keymi:1",
-		"Ab":  "keysf:-4, keymi:0",
-		"Fm":  "keysf:-4, keymi:1",
-		"Eb":  "keysf:-3, keymi:0",
-		"Cm":  "keysf:-3, keymi:1",
-		"Bb":  "keysf:-2, keymi:0",
-		"Gm":  "keysf:-2, keymi:1",
-		"F":   "keysf:-1, keymi:0",
-		"Dm":  "keysf:-1, keymi:1",
-		"C":   "keysf:0, keymi:0",
-		"Am":  "keysf:0, keymi:1",
-		"G":   "keysf:1, keymi:0",
-		"Em":  "keysf:1, keymi:1",
-		"D":   "keysf:2, keymi:0",
-		"Bm":  "keysf:2, keymi:1",
-		"A":   "keysf:3, keymi:0",
-		"F#m": "keysf:3, keymi:1",
-		"E":   "keysf:4, keymi:0",
-		"C#m": "keysf:4, keymi:1",
-		"B":   "keysf:5, keymi:0",
-		"G#m": "keysf:5, keymi:1",
-		"F#":  "keysf:6, keymi:0",
-		"D#m": "keysf:6, keymi:1",
-		"C#":  "keysf:7, keymi:0",
-		"A#m": "keysf:7, keymi:1",
-		"7#":  "",
-		"6#":  "",
-		"5#":  "",
-		"4#":  "",
-		"3#":  "",
-		"2#":  "",
-		"1#":  "",
-		"0":   "",
-		"1b":  "",
-		"2b":  "",
-		"3b":  "",
-		"4b":  "",
-		"5b":  "",
-		"6b":  "",
-		"7b":  "",
+func buildKeyInfos() map[string]KeyInfo {
+	infos := map[string]KeyInfo{
+		"": {Raw: "", Display: "not specified"},
 	}
+	add := func(raw string, sharpsFlats, minor int) {
+		mode := "major"
+		display := raw
+		if strings.HasSuffix(display, "m") {
+			display = strings.TrimSuffix(display, "m")
+			mode = "minor"
+		}
+		display = strings.ReplaceAll(display, "#", "♯")
+		display = strings.ReplaceAll(display, "b", "♭")
+		infos[raw] = KeyInfo{
+			Raw:         raw,
+			Display:     display + " " + mode,
+			PDFMetadata: fmt.Sprintf("keysf:%d, keymi:%d", sharpsFlats, minor),
+		}
+	}
+	add("Cb", -7, 0)
+	add("Abm", -7, 1)
+	add("Gb", -6, 0)
+	add("Ebm", -6, 1)
+	add("Db", -5, 0)
+	add("Bbm", -5, 1)
+	add("Ab", -4, 0)
+	add("Fm", -4, 1)
+	add("Eb", -3, 0)
+	add("Cm", -3, 1)
+	add("Bb", -2, 0)
+	add("Gm", -2, 1)
+	add("F", -1, 0)
+	add("Dm", -1, 1)
+	add("C", 0, 0)
+	add("Am", 0, 1)
+	add("G", 1, 0)
+	add("Em", 1, 1)
+	add("D", 2, 0)
+	add("Bm", 2, 1)
+	add("A", 3, 0)
+	add("F#m", 3, 1)
+	add("E", 4, 0)
+	add("C#m", 4, 1)
+	add("B", 5, 0)
+	add("G#m", 5, 1)
+	add("F#", 6, 0)
+	add("D#m", 6, 1)
+	add("C#", 7, 0)
+	add("A#m", 7, 1)
+	for n := 1; n <= 7; n++ {
+		infos[fmt.Sprintf("%d#", n)] = KeyInfo{
+			Raw:     fmt.Sprintf("%d#", n),
+			Display: fmt.Sprintf("%d sharps, key not specified", n),
+		}
+		infos[fmt.Sprintf("%db", n)] = KeyInfo{
+			Raw:     fmt.Sprintf("%db", n),
+			Display: fmt.Sprintf("%d flats, key not specified", n),
+		}
+	}
+	infos["0"] = KeyInfo{Raw: "0", Display: "no sharps or flats, key not specified"}
+	return infos
+}
 
-	// Need to isolate the Initial Key Signature's metadata to use as the key
-	// for keys. The Initial Key Signature's metadata is after the keyPrefix ...
-	splitMetadata = strings.Split(metadata, keyPrefix)
-	// ... and before the keySuffix.
+func ParseKeyInfo(metadata string) (KeyInfo, error) {
+	splitMetadata := strings.Split(metadata, keyPrefix)
 	splitMetadata = strings.Split(splitMetadata[1], keySuffix)
 	raw := strings.Trim(splitMetadata[0], " ")
-	key, ok = keys[raw]
+	info, ok := keyInfos[raw]
 	if !ok {
-		return "", fmt.Errorf("%q is not a valid key signature", raw)
+		return KeyInfo{}, fmt.Errorf("%q is not a valid key signature", raw)
 	}
+	return info, nil
+}
 
-	return key, nil
+// ParseKey returns the PDF key metadata for the filename's key signature.
+func ParseKey(metadata string) (string, error) {
+	info, err := ParseKeyInfo(metadata)
+	if err != nil {
+		return "", err
+	}
+	return info.PDFMetadata, nil
 }
 
 func ParseAccompaniment(metadata string) (string, error) {
@@ -250,4 +274,47 @@ func ParseAccompaniment(metadata string) (string, error) {
 	default:
 		return "", fmt.Errorf("%q is not valid for accompaniment", accMetadata)
 	}
+}
+
+// Parsed holds the metadata extracted from a score filename.
+type Parsed struct {
+	Stem          string
+	Composers     string
+	Subject       string
+	Key           KeyInfo
+	Accompaniment string
+}
+
+// Parse validates a score filename and collects every independent metadata
+// problem. Structural filename or tag errors stop further parsing.
+func Parse(path string, composers, subjects map[string]string, subjectLabel string) (*Parsed, []error) {
+	stem, err := ValidateFilenameAndExtension(path)
+	if err != nil {
+		return nil, []error{err}
+	}
+	metadata, err := ValidateMetadataTags(stem)
+	if err != nil {
+		return nil, []error{err}
+	}
+
+	parsed := &Parsed{Stem: stem}
+	var problems []error
+
+	parsed.Composers, err = ParseComposers(metadata, composers)
+	if err != nil {
+		problems = append(problems, fmt.Errorf("composer: %w", err))
+	}
+	parsed.Subject, err = ParseArrangers(metadata, subjects)
+	if err != nil {
+		problems = append(problems, fmt.Errorf("%s: %w", strings.ToLower(subjectLabel), err))
+	}
+	parsed.Key, err = ParseKeyInfo(metadata)
+	if err != nil {
+		problems = append(problems, fmt.Errorf("key: %w", err))
+	}
+	parsed.Accompaniment, err = ParseAccompaniment(metadata)
+	if err != nil {
+		problems = append(problems, fmt.Errorf("accompaniment: %w", err))
+	}
+	return parsed, problems
 }

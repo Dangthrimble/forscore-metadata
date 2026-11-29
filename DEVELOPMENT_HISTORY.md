@@ -804,3 +804,20 @@ packaging, licensing and update review; it was not adopted.
   context-aware API.
 - Replaced the deprecated `api.DisableConfigDir` call with a stateless
   `LoadConfiguration`.
+
+## Confirmation and rejected filenames (29 November 2026)
+
+- Normal PDF processing now prints a preview, including the human-readable key,
+  filename bracket, PDF key metadata and backup path, then asks once before
+  writing. `--yes` skips the prompt; declining leaves all files unchanged.
+  Successful first updates confirm the retained original; later updates report
+  that the existing original is unchanged.
+- Non-interactive runs without `--yes` refuse to write.
+- Automatic `_rename` of rejected filenames was removed; rejected files stay in
+  place and all independent filename metadata problems are reported.
+- Added case-insensitive `.pdf` extension handling, literal glob expansion and
+  directory arguments. The recommended batch form is `fn2fm *.pdf`.
+- Split `pdfmeta.Write` into `Prepare` and `Write` so previews perform all
+  non-mutating checks without creating backups or temporary files.
+- Temporary staging files now use a `.tmp` suffix, so PDF readers and folder
+  watchers do not prompt to open them during an update.

@@ -19,10 +19,40 @@ fn2fm --version
 
 Use `--` before a filename that begins with a hyphen.
 
+Files may be explicit paths, directories, or glob patterns:
+
+```text
+fn2fm *.pdf
+fn2fm ../Scores/*.pdf
+fn2fm '*.pdf'
+fn2fm .
+```
+
+`*.pdf` is expanded by the shell on macOS/Linux; quote it to let fn2fm expand it
+itself. A directory argument means every PDF directly inside that directory. The
+`.pdf` extension is matched case-insensitively.
+
+Before writing, fn2fm prints the parsed composers, subject slot, key and
+accompaniment, then asks `Update N PDFs? [y/N]`. The key line shows the
+human-readable key, the filename bracket and the PDF metadata that will be
+written, for example:
+
+```text
+            Key: A♭ major  [filename: [Ab]; PDF: keysf:-4, keymi:0]
+  Original will be retained as: "...pdf_original"
+```
+
+After a successful first update, fn2fm confirms the backup path. If a backup
+already exists, it is retained unchanged and reported as such.
+
+The preview is always shown before writing. Decline the confirmation to stop
+without changing anything; use `--yes` to skip the prompt for scripts.
+
 `--version` prints `fn2fm <version>` and exits `0`. It does not need a dictionary or a PDF. A program installed with `go install` prints the module version. A local build prints `dev`. A release archive prints its tag.
 
-Exit status is `0` on success, `2` for a usage or option error, and `1` for a
-processing failure.
+Exit status is `0` on success or when the user declines with no rejected
+files, `2` for a usage or option error, and `1` when any file is rejected or
+fails.
 
 Writer limits, backups, and which PDF fields are updated are described in
 [Filenames and metadata](filename-and-metadata.md#pdf-writing-behaviour).

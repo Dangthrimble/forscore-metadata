@@ -118,10 +118,10 @@ Semicolons (`;`) are also forbidden throughout the filename. Only `~` is support
 The writer supports unencrypted PDF versions 1.4 through 1.7, including PDFs with
 no existing metadata dictionary. It currently rejects signed PDFs, signature
 fields, hybrid cross-reference files and files requiring cross-reference repair.
-Unsupported files and failed PDF updates keep their original filename and contents;
-the command reports the error and exits with a nonzero status if any PDF update
-fails. Existing filename/tag validation still renames rejected filenames with
-the `_rename` suffix.
+Unsupported files, rejected filenames and failed PDF updates keep their original
+filename and contents; the command reports the error and exits with a nonzero
+status if any file is rejected or any PDF update fails. Rejected filenames are
+never renamed automatically.
 
 Each update is written to a temporary file in the PDF's folder and verified before
 replacing the PDF. The first original is saved as `<filename>.pdf_original`;
