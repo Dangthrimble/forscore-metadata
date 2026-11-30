@@ -16,9 +16,9 @@ func TestArchivePreservesExecutableAndExtras(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "package.zip")
 	binary := []byte("test executable bytes")
 	extra := []byte(`{"JoRu":"John Rutter"}`)
-	if err := writeArchive(path, "fn2fm-dev-test", []entry{
-		{"fn2fm", binary, 0755},
-		{"names.example.json", extra, 0644},
+	if err := writeArchive(path, "test-dev", []entry{
+		{"example", binary, 0755},
+		{"extra.txt", extra, 0644},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -38,17 +38,17 @@ func TestArchivePreservesExecutableAndExtras(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		name := strings.TrimPrefix(file.Name, "fn2fm-dev-test/")
+		name := strings.TrimPrefix(file.Name, "test-dev/")
 		contents[name] = data
-		if name == "fn2fm" && file.Mode().Perm() != 0755 {
+		if name == "example" && file.Mode().Perm() != 0755 {
 			t.Fatal("executable permissions lost")
 		}
 	}
-	if !bytes.Equal(contents["fn2fm"], binary) || !bytes.Equal(contents["names.example.json"], extra) {
+	if !bytes.Equal(contents["example"], binary) || !bytes.Equal(contents["extra.txt"], extra) {
 		t.Fatal("packaged bytes differ")
 	}
 	manifest := string(contents["SHA256SUMS.txt"])
-	for name, data := range map[string][]byte{"fn2fm": binary, "names.example.json": extra} {
+	for name, data := range map[string][]byte{"example": binary, "extra.txt": extra} {
 		if !strings.Contains(manifest, fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name)) {
 			t.Fatalf("missing or incorrect checksum for %s", name)
 		}
@@ -89,9 +89,9 @@ func TestLoadConfigRejectsUnsafePaths(t *testing.T) {
 	valid := filepath.Join(dir, "valid.json")
 	if err := os.WriteFile(valid, []byte(`{
 		"product": "example",
-		"module": "example.com/example",
+		"module": "example.com/test",
 		"commands": ["example"],
-		"include": ["names.example.json"]
+		"include": ["extra.txt"]
 	}`), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestLoadConfigRejectsUnsafePaths(t *testing.T) {
 	invalid := filepath.Join(dir, "invalid.json")
 	if err := os.WriteFile(invalid, []byte(`{
 		"product": "example",
-		"module": "example.com/example",
+		"module": "example.com/test",
 		"commands": ["example"],
 		"include": ["../outside.json"]
 	}`), 0644); err != nil {
