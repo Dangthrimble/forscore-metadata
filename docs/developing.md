@@ -74,3 +74,16 @@ Use `--check` to report drift without changing anything:
 ```bash
 ./scripts/apply-repo-settings.sh --check
 ```
+
+## Template synchronisation
+
+Shared files are kept aligned with the private `go-cli-template` repository.
+The list is in [`scripts/shared-files.txt`](../scripts/shared-files.txt).
+
+```bash
+./scripts/sync-shared.sh --template ../go-cli-template --check
+```
+
+Use `--update` to copy the template versions into this repository, then review
+the diff and run the checks above. `.template-version` records the template
+commit used for the last synchronisation.
