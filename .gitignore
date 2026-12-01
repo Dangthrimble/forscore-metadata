@@ -3,3 +3,5 @@
 /fn2fm.exe
 /dist/
 fn2fm.code-workspace
+/cmd/fn2fm/fn2fm
+/cmd/fn2fm/fn2fm.exe

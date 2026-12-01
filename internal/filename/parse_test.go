@@ -47,6 +47,36 @@ func TestValidateFilenameAndExtension(t *testing.T) {
 		}
 	})
 
+	t.Run("filename contains consecutive spaces", func(t *testing.T) {
+
+		got, err := ValidateFilenameAndExtension("O Magnum  Mysterium ~ MoLa[2#].pdf")
+		want := ""
+
+		if got != want || err == nil {
+			t.Errorf("got %q, want %q given", got, want)
+		}
+	})
+
+	t.Run("filename contains consecutive spaces in metadata", func(t *testing.T) {
+
+		got, err := ValidateFilenameAndExtension("O Magnum Mysterium ~ JoRu  _MoLa[2#].pdf")
+		want := ""
+
+		if got != want || err == nil {
+			t.Errorf("got %q, want %q given", got, want)
+		}
+	})
+
+	t.Run("empty key may contain spaces", func(t *testing.T) {
+
+		got, err := ValidateFilenameAndExtension("Atonal Score ~ JoRu[   ]-.pdf")
+		want := "Atonal Score ~ JoRu[   ]-"
+
+		if got != want || err != nil {
+			t.Errorf("got %q, want %q given", got, want)
+		}
+	})
+
 	t.Run("filename contains wrong number of metadataPrefix", func(t *testing.T) {
 
 		got, err := ValidateFilenameAndExtension("O Magnum Mysterium.pdf")

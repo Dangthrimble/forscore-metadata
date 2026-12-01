@@ -44,6 +44,14 @@ func ValidateFilenameAndExtension(pathWithExt string) (string, error) {
 		return "", fmt.Errorf("%q has leading or trailing spaces", stem)
 	}
 
+	// forScore compresses runs of spaces when it fetches the title from a
+	// filename, so reject them rather than allowing the imported Title to
+	// differ from the filename. Spaces inside the key brackets are ignored
+	// because an empty key may be written as "[   ]".
+	if containsConsecutiveSpacesOutsideKey(stem) {
+		return "", fmt.Errorf("%q contains consecutive spaces", stem)
+	}
+
 	// If the filename doesn't have a single instance of metadataPrefix, the
 	// metadata cannot be reliably parsed.
 	if strings.Count(stem, metadataPrefix) != 1 {
@@ -71,6 +79,16 @@ func ValidateFilenameAndExtension(pathWithExt string) (string, error) {
 	}
 
 	return stem, nil
+}
+
+func containsConsecutiveSpacesOutsideKey(stem string) bool {
+	keyStart := strings.Index(stem, keyPrefix)
+	keyEnd := strings.Index(stem, keySuffix)
+	if keyStart >= 0 && keyEnd > keyStart {
+		return strings.Contains(stem[:keyStart], "  ") ||
+			strings.Contains(stem[keyEnd+1:], "  ")
+	}
+	return strings.Contains(stem, "  ")
 }
 
 func ValidateMetadataTags(stem string) (string, error) {
