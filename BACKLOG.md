@@ -11,7 +11,6 @@ current usage starts in [README.md](README.md), with detail in
 
 ### Scores and filename creation
 
-- Support multiple versions of a song.
 - Support suites of music (for example oratorios, symphonies, operas and musicals)
   and their individual movements. Existing title prefixes can be retained today;
   richer suite/movement support remains undefined.
@@ -100,6 +99,11 @@ is a forScore interoperability issue, not a general filename-normalisation task.
   stale-save detection, `names.json.bak`, and the `fn2fm names` browser editor
   are implemented. Named profiles, layered dictionaries, CSV import/export, URL
   sync and automatic conflict merge remain out of scope unless revisited.
+- **Song revisions:** manual `(vN)` suffix immediately before the tilde. New
+  names use `(vN)`; legacy `(N)` names are accepted. The forScore Title includes
+  the revision because it is the full filename stem, and no version tag is
+  written. fn2fm does not scan the library for the highest version; the user
+  chooses it.
 - **Working-directory dictionary loading:** default loading from the current
   working directory remains intentional when no saved path or `--names` flag is
   set. Executable-directory lookup is not needed for that workflow.

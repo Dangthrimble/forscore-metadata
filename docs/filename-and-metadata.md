@@ -64,6 +64,23 @@ would risk sync clashes (the same name stored in more than one Unicode form)
 and has not been re-checked against current forScore behaviour, so filenames
 remain ASCII for reliability.
 
+### Score revisions
+
+A reissued score that keeps the same title, composers, subject slot, key and
+accompaniment can be distinguished with a revision immediately after the title:
+
+```text
+O Holy Night ~ AdAd_DaFo[Bb]+.pdf          initial
+O Holy Night (v2) ~ AdAd_DaFo[Bb]+.pdf     second version
+```
+
+The initial version has no suffix; later versions use `(v2)`, `(v3)` and so on.
+New names use `(vN)`. Legacy `(2)`, `(3)` names are still accepted and are
+canonicalised to `(vN)` when renamed. No version tag is added to the PDF
+metadata: forScore displays the revision because the PDF Title is the full
+filename stem. fn2fm does not scan folders to find the highest version; the user
+chooses the revision.
+
 ### forScore title restrictions
 
 In a support reply dated 6 March 2024 (ticket #9110202429965819), forScore
