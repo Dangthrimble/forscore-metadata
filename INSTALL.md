@@ -8,7 +8,7 @@ are not code-signed or notarised; checksums check integrity only.
 
 Prefer a numbered release from the repository's
 [Releases page](https://github.com/Dangthrimble/forscore-metadata/releases)
-(for example [v0.5.0](https://github.com/Dangthrimble/forscore-metadata/releases/tag/v0.5.0)).
+(for example [v0.6.0](https://github.com/Dangthrimble/forscore-metadata/releases/tag/v0.6.0)).
 Download the Asset for your computer:
 
 - `macos-intel`: a Mac with an Intel processor.
@@ -19,7 +19,7 @@ Download the Asset for your computer:
 - `linux-arm64`: an ARM64 Linux computer running a 64-bit OS.
 
 Release packages are named `fn2fm-v<version>-<platform>.zip`, for example
-`fn2fm-v0.5.0-macos-intel.zip`. Use `fn2fm --version` to confirm the stamp
+`fn2fm-v0.6.0-macos-intel.zip`. Use `fn2fm --version` to confirm the stamp
 matches `VERSION.txt`.
 
 For interim testing only, successful **CI** runs on the
@@ -142,13 +142,13 @@ Each release Asset includes a `.zip.sha256` file containing the SHA-256 checksum
 of its versioned ZIP. Compare it with the checksum you calculate before extracting:
 
 ```sh
-shasum -a 256 fn2fm-v0.5.0-macos-intel.zip
+shasum -a 256 fn2fm-v0.6.0-macos-intel.zip
 ```
 
 On Linux, use `sha256sum` with the downloaded ZIP filename. In PowerShell, use:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath 'fn2fm-v0.5.0-windows-x64.zip'
+Get-FileHash -Algorithm SHA256 -LiteralPath 'fn2fm-v0.6.0-windows-x64.zip'
 ```
 
 For development packages from Actions, use the `fn2fm-ci-<sha>-<platform>.zip`
