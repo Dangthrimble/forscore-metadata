@@ -842,3 +842,17 @@ packaging, licensing and update review; it was not adopted.
   key brackets. forScore appears to compress such runs when fetching the Title,
   so accepting them would make the imported Title differ from the filename. The
   key-bracket exception preserves the accepted `[   ]` empty-key form.
+
+## Guided filename creation (1 December 2026)
+
+- Added `fn2fm new <file.pdf>`, which prompts for the raw filename fields,
+  validates them against the active dictionaries, previews the resulting name
+  and metadata, then renames and updates the PDF on confirmation.
+- Existing valid fields are offered as defaults and can be removed with
+  `!clear`. `--open` opens the PDF in the system viewer before prompting.
+- `--edit` opens the PDF, then the names editor (plus the genres editor in
+  genres mode), and waits for Enter before reloading the dictionaries and
+  continuing. This avoids extra terminal windows while keeping the editor's
+  duplicate checks and the score visible for reference.
+- The guided path moves an existing `.pdf_original` backup with the PDF and rolls
+  the rename back if PDF preparation or writing fails.

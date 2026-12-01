@@ -62,6 +62,48 @@ fails.
 Writer limits, backups, and which PDF fields are updated are described in
 [Filenames and metadata](filename-and-metadata.md#pdf-writing-behaviour).
 
+## Guided filename creation
+
+If a PDF does not yet have a conventional filename, `fn2fm new` collects the
+fields needed to create one:
+
+```text
+fn2fm new "Scan.pdf"
+```
+
+It prompts for the title, composer abbreviation(s), the subject-slot
+abbreviation, the key and the accompaniment. Any valid fields already present in
+the filename are offered as defaults. Type `!clear` to remove a default and
+leave that field empty. The command builds and validates the filename, shows
+the proposed name and PDF metadata, and asks before renaming.
+
+On confirmation it renames the PDF, moves any existing `.pdf_original` backup
+to the new name, and writes the metadata. It uses the same backup and PDF-write
+rules as a normal run. If the update fails, the rename is rolled back.
+
+Use `--open` to open the PDF in your usual viewer before the prompts:
+
+```text
+fn2fm new --open "Scan.pdf"
+```
+
+Use `--edit` to open the PDF and the dictionary editors before prompting:
+
+```text
+fn2fm new --edit "Scan.pdf"
+```
+
+The PDF opens in the system viewer, followed by the names editor. In genres mode
+the genres editor opens in a second browser tab. Edit and save the dictionaries,
+then press Enter in the terminal; fn2fm reloads the dictionaries and continues.
+This keeps dictionary review in the browser, where existing entries and similar
+names are visible, without needing extra terminal windows.
+
+`--names`, `--genres` and `--subject` work as they do for a normal run.
+`fn2fm new` accepts one explicit PDF path only; it does not expand directories,
+wildcards or globs. Run it once per PDF. It does not embed a PDF viewer or
+provide an operating-system file dialog.
+
 ## Score naming convention
 
 The naming convention used by fn2fm has been developed to support the needs of our choir [Cambrensis](https://www.cambrensis.org.uk/), uses only [7-bit ASCII printable characters](https://www.ascii-code.com/characters/printable-characters) constrained by the characters to be avoided (see [Filenames and metadata](filename-and-metadata.md)), and supports the following metadata:
