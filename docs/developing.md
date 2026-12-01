@@ -27,7 +27,7 @@ notices and an internal checksum list, and writes the archive plus a
 `.zip.sha256` file.
 
 ```sh
-go run ./cmd/buildpackage -binary dist/fn2fm -version v0.5.0 -out dist/packages
+go run ./cmd/buildpackage -binary dist/fn2fm -version v0.6.0 -out dist/packages
 ```
 
 `release.json` supplies the product name, module path, command name and extra
