@@ -845,7 +845,7 @@ packaging, licensing and update review; it was not adopted.
 
 ## Guided filename creation (1 December 2026)
 
-- Added `fn2fm new <file.pdf>`, which prompts for the raw filename fields,
+- Added `fn2fm rename <file.pdf>` (alias `fn2fm new`), which prompts for the raw filename fields,
   validates them against the active dictionaries, previews the resulting name
   and metadata, then renames and updates the PDF on confirmation.
 - Existing valid fields are offered as defaults and can be removed with
@@ -856,6 +856,6 @@ packaging, licensing and update review; it was not adopted.
   duplicate checks and the score visible for reference. `--no-edit` skips the
   editors; `--open` still opens the PDF in that mode.
 - When a single filename cannot be parsed, the normal run prints the equivalent
-  `fn2fm new` command and offers to start guided mode when stdin is a terminal.
+  `fn2fm rename` command and offers to start guided mode when stdin is a terminal.
 - The guided path moves an existing `.pdf_original` backup with the PDF and rolls
   the rename back if PDF preparation or writing fails.

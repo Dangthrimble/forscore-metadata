@@ -64,12 +64,14 @@ Writer limits, backups, and which PDF fields are updated are described in
 
 ## Guided filename creation
 
-If a PDF does not yet have a conventional filename, `fn2fm new` collects the
+If a PDF does not yet have a conventional filename, `fn2fm rename` collects the
 fields needed to create one:
 
 ```text
-fn2fm new "Scan.pdf"
+fn2fm rename "Scan.pdf"
 ```
+
+`fn2fm new` remains an alias for `fn2fm rename`.
 
 By default the PDF opens in the system viewer, followed by the names editor. In
 genres mode the genres editor opens in a second browser tab. Edit and save the
@@ -91,11 +93,11 @@ Use `--no-edit` to skip the dictionary editors. With `--no-edit`, `--open` can
 still open the PDF before the prompts:
 
 ```text
-fn2fm new --no-edit --open "Scan.pdf"
+fn2fm rename --no-edit --open "Scan.pdf"
 ```
 
 `--names`, `--genres` and `--subject` work as they do for a normal run.
-`fn2fm new` accepts one explicit PDF path only; it does not expand directories,
+`fn2fm rename` accepts one explicit PDF path only; it does not expand directories,
 wildcards or globs. Run it once per PDF. It does not embed a PDF viewer or
 provide an operating-system file dialog.
 

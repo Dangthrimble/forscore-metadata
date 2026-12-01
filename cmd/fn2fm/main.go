@@ -10,7 +10,7 @@ user or the scores folder selects genres, which then also uses genres.json.
 Usage:
 
 	fn2fm [flags] [file ...]
-	fn2fm new [flags] <file.pdf>
+	fn2fm rename [flags] <file.pdf>
 	fn2fm names [path]
 	fn2fm genres [path]
 	fn2fm subject [arrangers|genres] [--library]
@@ -80,9 +80,10 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) >= 2 && os.Args[1] == "new" {
-		if err := runNew(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "fn2fm new: %v\n", err)
+	if len(os.Args) >= 2 && (os.Args[1] == "rename" || os.Args[1] == "new") {
+		command := os.Args[1]
+		if err := runRename(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "fn2fm %s: %v\n", command, err)
 			var usage usageError
 			if errors.As(err, &usage) {
 				os.Exit(2)
@@ -302,7 +303,7 @@ func printResult(result fileResult, subjectLabel string) {
 }
 
 func offerGuided(flags runFlags, file string) bool {
-	fmt.Fprintf(os.Stderr, "\nTo build a filename interactively, run:\n  fn2fm new %q\n", file)
+	fmt.Fprintf(os.Stderr, "\nTo build a filename interactively, run:\n  fn2fm rename %q\n", file)
 	if !stdinIsTerminal() {
 		return false
 	}
@@ -314,8 +315,8 @@ func offerGuided(flags runFlags, file string) bool {
 	if !ok {
 		return false
 	}
-	if err := runNew(guidedArgs(flags, file)); err != nil {
-		fmt.Fprintf(os.Stderr, "fn2fm new: %v\n", err)
+	if err := runRename(guidedArgs(flags, file)); err != nil {
+		fmt.Fprintf(os.Stderr, "fn2fm rename: %v\n", err)
 		var usage usageError
 		if errors.As(err, &usage) {
 			os.Exit(2)
@@ -474,7 +475,7 @@ func runSubject(args []string) error {
 func printUsage() {
 	fmt.Fprintf(os.Stderr, `Usage:
   fn2fm [--names path] [--genres path] [--subject arrangers|genres] [--compact] [--yes] [file ...]
-  fn2fm new [--names path] [--genres path] [--subject arrangers|genres] [--open] [--no-edit] <file.pdf>
+  fn2fm rename [--names path] [--genres path] [--subject arrangers|genres] [--open] [--no-edit] <file.pdf>
   fn2fm names [path]
   fn2fm genres [path]
   fn2fm subject [arrangers|genres] [--library]
@@ -488,11 +489,11 @@ The preview is always shown before writing. --yes skips the interactive update
 confirmation; non-interactive use without --yes refuses to write.
 --compact rewrites each PDF to remove old incremental revisions.
 
-fn2fm new prompts for the fields used to build a filename, validates them,
+fn2fm rename prompts for the fields used to build a filename, validates them,
 previews the result, then renames one PDF and writes its metadata on
 confirmation. By default --edit opens the PDF, then the dictionary editor(s);
 save, then press Enter to continue. --no-edit skips the editors and only opens
-the PDF when --open is also given.
+the PDF when --open is also given. fn2fm new remains an alias for fn2fm rename.
 
 Loads composer abbreviations from names.json in the current folder, a path saved
 via the names editor, or --names for a single run. PDF Subject is arrangers by

@@ -32,7 +32,7 @@ dictionary editors, then builds the filename from your answers and renames the
 PDF:
 
 ```text
-fn2fm new "Scan.pdf"
+fn2fm rename "Scan.pdf"
 ```
 
 Full naming rules, the dictionary editor, and more examples are in
