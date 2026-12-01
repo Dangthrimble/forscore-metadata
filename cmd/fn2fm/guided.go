@@ -17,7 +17,7 @@ import (
 	"github.com/Dangthrimble/forscore-metadata/internal/pdfmeta"
 )
 
-type newFlags struct {
+type renameFlags struct {
 	names   string
 	genres  string
 	subject string
@@ -27,8 +27,8 @@ type newFlags struct {
 	file    string
 }
 
-func parseNewArgs(args []string) (newFlags, error) {
-	var flags newFlags
+func parseRenameArgs(args []string) (renameFlags, error) {
+	flags := renameFlags{edit: true}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -55,12 +55,14 @@ func parseNewArgs(args []string) (newFlags, error) {
 			flags.open = true
 		case arg == "--edit":
 			flags.edit = true
+		case arg == "--no-edit":
+			flags.edit = false
 		case arg == "--help" || arg == "-h":
 			flags.help = true
 		case arg == "--":
 			rest := args[i+1:]
 			if len(rest) != 1 {
-				return flags, usageError{fmt.Errorf("usage: fn2fm new [flags] <file.pdf>")}
+				return flags, usageError{fmt.Errorf("usage: fn2fm rename [flags] <file.pdf>")}
 			}
 			if flags.file != "" {
 				return flags, usageError{fmt.Errorf("only one PDF can be named at a time")}
@@ -80,13 +82,13 @@ func parseNewArgs(args []string) (newFlags, error) {
 		return flags, nil
 	}
 	if flags.file == "" {
-		return flags, usageError{fmt.Errorf("usage: fn2fm new [flags] <file.pdf>")}
+		return flags, usageError{fmt.Errorf("usage: fn2fm rename [flags] <file.pdf>")}
 	}
 	return flags, nil
 }
 
-func runNew(args []string) error {
-	flags, err := parseNewArgs(args)
+func runRename(args []string) error {
+	flags, err := parseRenameArgs(args)
 	if err != nil {
 		return err
 	}
@@ -108,7 +110,7 @@ func runNew(args []string) error {
 
 	if flags.open || flags.edit {
 		if err := openInViewer(flags.file); err != nil {
-			fmt.Fprintf(os.Stderr, "fn2fm new: could not open %q: %v\n", flags.file, err)
+			fmt.Fprintf(os.Stderr, "fn2fm rename: could not open %q: %v\n", flags.file, err)
 		}
 	}
 
@@ -184,7 +186,7 @@ func runNew(args []string) error {
 
 func validateGuidedFile(path string) error {
 	if strings.ContainsAny(path, "*?[") {
-		return usageError{fmt.Errorf("fn2fm new accepts one explicit PDF path; wildcards are not supported")}
+		return usageError{fmt.Errorf("fn2fm rename accepts one explicit PDF path; wildcards are not supported")}
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -199,7 +201,7 @@ func validateGuidedFile(path string) error {
 	return nil
 }
 
-func editDictionaries(flags newFlags, choice names.SubjectChoice, in *bufio.Reader, out io.Writer) (string, string, error) {
+func editDictionaries(flags renameFlags, choice names.SubjectChoice, in *bufio.Reader, out io.Writer) (string, string, error) {
 	namesEditor, err := namesedit.Start(namesedit.Names, dictionaryArgs(flags.names))
 	if err != nil {
 		return "", "", fmt.Errorf("start names editor: %w", err)
