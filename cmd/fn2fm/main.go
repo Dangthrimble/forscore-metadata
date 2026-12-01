@@ -10,6 +10,7 @@ user or the scores folder selects genres, which then also uses genres.json.
 Usage:
 
 	fn2fm [flags] [file ...]
+	fn2fm new [flags] <file.pdf>
 	fn2fm names [path]
 	fn2fm genres [path]
 	fn2fm subject [arrangers|genres] [--library]
@@ -71,6 +72,17 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "subject" {
 		if err := runSubject(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "fn2fm subject: %v\n", err)
+			var usage usageError
+			if errors.As(err, &usage) {
+				os.Exit(2)
+			}
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "new" {
+		if err := runNew(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "fn2fm new: %v\n", err)
 			var usage usageError
 			if errors.As(err, &usage) {
 				os.Exit(2)
@@ -421,6 +433,7 @@ func runSubject(args []string) error {
 func printUsage() {
 	fmt.Fprintf(os.Stderr, `Usage:
   fn2fm [--names path] [--genres path] [--subject arrangers|genres] [--compact] [--yes] [file ...]
+  fn2fm new [--names path] [--genres path] [--subject arrangers|genres] [--open] [--edit] <file.pdf>
   fn2fm names [path]
   fn2fm genres [path]
   fn2fm subject [arrangers|genres] [--library]
@@ -433,6 +446,11 @@ the PDF files directly inside it.
 The preview is always shown before writing. --yes skips the interactive update
 confirmation; non-interactive use without --yes refuses to write.
 --compact rewrites each PDF to remove old incremental revisions.
+
+fn2fm new prompts for the fields used to build a filename, validates them,
+previews the result, then renames one PDF and writes its metadata on
+confirmation. --open opens that PDF in the system viewer first. --edit also
+opens the PDF, then the dictionary editor(s); save, then press Enter to continue.
 
 Loads composer abbreviations from names.json in the current folder, a path saved
 via the names editor, or --names for a single run. PDF Subject is arrangers by

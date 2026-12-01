@@ -98,6 +98,9 @@ func ValidateMetadataTags(stem string) (string, error) {
 	// The metadata needs to be isolated to ensure it contains the correct
 	// quantity of each tag.
 	splitStem := strings.Split(stem, metadataPrefix)
+	if len(splitStem) != 2 {
+		return "", fmt.Errorf("%q must have a single %q in the filename to allow metadata to be parsed", stem, metadataPrefix)
+	}
 	metadata = strings.Trim(splitStem[1], " ")
 
 	// The metadata cannot be parsed if it contains the incorrect quantity of

@@ -9,15 +9,6 @@ current usage starts in [README.md](README.md), with detail in
 
 ## Active work
 
-### Guided filename creation
-
-Let the user select a PDF and supply the details needed to construct its
-filename, instead of requiring a rename before running fn2fm. The agreed shape
-is a prompt-driven command that accepts a PDF path, optionally opens it in the
-system viewer, asks for title, composers, subject slot, key and accompaniment,
-previews the filename and metadata, then renames and writes on confirmation. It
-should not embed a PDF viewer or require an OS-specific file dialog.
-
 ### Scores and filename creation
 
 - Support multiple versions of a song.
