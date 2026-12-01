@@ -44,9 +44,9 @@ jobs:
             runner: macos-15-intel
             goos: darwin
             goarch: amd64
-          # macos-14 ARM has been more reliable than macos-15 for this job.
+          # macos-26 ARM avoids the older macos-15 runner pool.
           - platform: macos-apple-silicon
-            runner: macos-14
+            runner: macos-26
             goos: darwin
             goarch: arm64
           - platform: windows-x64
