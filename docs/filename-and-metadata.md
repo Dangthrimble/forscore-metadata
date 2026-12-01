@@ -55,7 +55,8 @@ runs fn2fm, in cloud storage used to share PDFs, and inside forScore (which
 uses the filename stem as the Title). Different systems ban different
 characters. fn2fm therefore keeps to printable ASCII and excludes punctuation
 that commonly breaks Windows sync or cloud uploads (`" * . / : ; < > ? \ |`),
-plus leading or trailing spaces.
+plus leading or trailing spaces and runs of two or more consecutive spaces
+outside the key brackets (an empty key may be written as `[   ]`).
 
 Accented letters and other Unicode can already appear in composer and arranger
 names via `names.json` and PDF metadata. Putting them in the filename as well
@@ -75,6 +76,12 @@ Customer Support relayed the developer's explanation:
   reply as Unicode categories `Cc` and `Cf`. The reply noted that this definition
   could change with an Apple OS update.
 - forScore strips whitespace and newlines from the beginning and end of filenames.
+
+fn2fm also rejects runs of two or more consecutive spaces outside the key
+brackets. forScore appears to compress such runs to a single space when fetching
+the Title. Because fn2fm writes the filename stem as the PDF Title, keeping the
+run would make the filename and the imported Title differ. The exception lets an
+empty key be written as `[   ]`.
 
 The original report concerned a semicolon disappearing from the PDF metadata
 title when fetched into forScore. Because fn2fm writes the full filename stem

@@ -30,8 +30,8 @@ The [README](README.md) describes current behaviour.
 - Write PDF Info metadata directly with pdfcpu, using incremental updates to
   preserve original bytes and unrelated metadata. Preserve XMP for compatibility
   with the legacy workflow; Info/XMP synchronisation remains a separate issue.
-- Preserve the first original backup. Failed PDF writes retain the source;
-  filename/tag validation still has the existing `_rename` behaviour.
+- Preserve the first original backup. Failed PDF writes retain the source.
+  Rejected filenames stay in place; automatic `_rename` was removed.
 - Configure versioned development packages for macOS Intel/Apple Silicon,
   Windows x64/ARM64 and Linux x64/ARM64, with manual updates and the MIT licence.
   All six targets passed hosted runtime and packaging verification on
@@ -830,3 +830,15 @@ packaging, licensing and update review; it was not adopted.
   removes old incremental revisions, verifies page count and metadata, and keeps
   the first original backup.
 - XMP remains preserved and is not synchronised.
+
+## Shared-file synchronisation (30 November 2026)
+
+- Backported `scripts/sync-shared.sh`, `scripts/shared-files.txt` and
+  `.template-version` from the Go CLI template.
+
+## Consecutive spaces (1 December 2026)
+
+- Reject filename stems containing two or more consecutive spaces outside the
+  key brackets. forScore appears to compress such runs when fetching the Title,
+  so accepting them would make the imported Title differ from the filename. The
+  key-bracket exception preserves the accepted `[   ]` empty-key form.

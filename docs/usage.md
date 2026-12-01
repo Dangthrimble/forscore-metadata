@@ -78,7 +78,14 @@ The filename is constructed from two parts separated by a tilde ("~"):
 
 To minimise uncertainty, the filename must contain exactly one tilde. Filenames without a tilde are rejected. If there are two or more, fn2fm will not know which separates the score title from the metadata and the filename will be rejected.
 
-The score metadata is formatted as follows and, apart from the limitation of no trailing spaces in the filename, each can have leading and trailing spaces if they aid readability (we just use a single space before and after the tilde):
+The filename must not contain two or more consecutive spaces outside the key
+brackets. forScore appears to compress such runs when it fetches the Title,
+which would make the imported Title differ from the filename. Spaces inside the
+key brackets are allowed so an empty key can be written as `[   ]`.
+
+The score metadata is formatted as follows and, apart from the restriction on
+trailing spaces, each can have leading and trailing spaces if they aid
+readability (we just use a single space before and after the tilde):
 - <composer(s)\>_<subject slot\>\[<initialKeySignature\>\]<accompanimentIndicator\>
 
 <composer(s)\> and the subject slot are entered in abbreviated form. Composers are checked against `names.json` (e.g. "JoRu" for "John Rutter"; "CtEcMr" for "Chris Tomlin, Ed Cash, Matt Redman"). The subject slot is arrangers from that same file unless genres mode is on, in which case it is checked against `genres.json`. If there are no composers, no text is required between the tilde ("~") and the underscore ("_"). If the subject slot is empty, the underscore ("_") is not required and no text is required before the open square bracket ("\["). The choice of abbreviations is up to the individual.

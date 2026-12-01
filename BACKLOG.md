@@ -7,24 +7,25 @@ current usage starts in [README.md](README.md), with detail in
 [docs/usage.md](docs/usage.md) and
 [docs/filename-and-metadata.md](docs/filename-and-metadata.md).
 
-## Reliability and command-line behaviour
+## Active work
 
-- Revisit per-file confirmation if batch confirmation proves insufficient.
-- Extend the existing regression and integration tests as behaviour changes.
-  Standalone command and built-executable tests already exist; do not replace
-  the suite wholesale or treat integration testing as entirely absent.
+### Guided filename creation
 
-## Scores and filename creation
+Let the user select a PDF and supply the details needed to construct its
+filename, instead of requiring a rename before running fn2fm. The agreed shape
+is a prompt-driven command that accepts a PDF path, optionally opens it in the
+system viewer, asks for title, composers, subject slot, key and accompaniment,
+previews the filename and metadata, then renames and writes on confirmation. It
+should not embed a PDF viewer or require an OS-specific file dialog.
+
+### Scores and filename creation
 
 - Support multiple versions of a song.
 - Support suites of music (for example oratorios, symphonies, operas and musicals)
   and their individual movements. Existing title prefixes can be retained today;
   richer suite/movement support remains undefined.
-- Let the user select a file and supply the details needed to create its filename,
-  rather than requiring the user to rename it first.
 - Support renaming files with password-protected metadata. Define the intended
   operation separately from writing encrypted PDFs, which is currently rejected.
-- Check filename uniqueness against existing files.
 - Confirm the intended compatibility of an absent accompaniment marker before
   changing it; the current parser and README permit omission.
 - Keep the restricted ASCII filename policy. Reconcile the exact punctuation
@@ -32,45 +33,30 @@ current usage starts in [README.md](README.md), with detail in
   forScore's title restrictions, documented in its 6 March 2024 support reply,
   and fn2fm's broader cloud-storage/ASCII restrictions (see
   [docs/filename-and-metadata.md](docs/filename-and-metadata.md)).
-- Reject filenames that contain two or more consecutive spaces. forScore appears
-  to compress runs of spaces to a single space when fetching the Title; fn2fm
-  currently copies the filename stem into Title unchanged, so consecutive spaces
-  would be altered on import. Report an error so supplied metadata stays as
-  close as possible to what forScore will display.
 - Resolve the named-key grammar if broadening support: the earlier requirement
   used `[A-G][#b]?m?`, while the implementation accepts a fixed list of keys.
   Accidental counts remain valid and do not imply major or minor. Empty keys
-  are now supported and are no longer an outstanding item.
+  are supported and are no longer an outstanding item.
 
-## Configuration and dictionaries
+### Reliability and command-line behaviour
 
-- Optionally retain configuration between invocations, including a predefined
-  output location. Allow a destination on Box or Dropbox; choose between a locally
-  synchronised folder and direct cloud access during design. Output-folder
-  retention is not implemented. A saved dictionary path and `--names` override
-  are implemented; see [docs/usage.md](docs/usage.md).
-- Shared `names.json` via a cloud-synchronised folder, stale-save detection,
-  `names.json.bak`, and the `fn2fm names` browser editor are implemented. Named
-  profiles, layered dictionaries, CSV import/export, URL sync and automatic
-  conflict merge remain out of scope unless revisited.
-- Default loading from the current working directory remains intentional when no
-  saved path or `--names` flag is set. Executable-directory lookup is not needed
-  for that workflow.
+- Revisit per-file confirmation if batch confirmation proves insufficient.
+- Extend the existing regression and integration tests as behaviour changes.
+  Standalone command and built-executable tests already exist; do not replace
+  the suite wholesale or treat integration testing as entirely absent.
 
-## PDF metadata and forScore compatibility
+### PDF metadata and forScore compatibility
 
-- Investigate consistency between PDF Info and XMP as a separate behaviour change.
-  The current writer preserves XMP, matching the legacy workflow. Acrobat can
-  therefore show older or blank properties despite the intended Info values.
-  Synchronising both stores has not been approved as current behaviour.
 - Broaden compatibility evidence beyond the tested fixtures and two music scores.
   Current restrictions include encrypted/signed PDFs, PDF versions outside
   1.4–1.7 and hybrid/repaired cross-reference structures. Supporting them requires
   a separate design and tests; no commitment to remove these restrictions is made.
 - Investigate shared-setlist compatibility when users have different forScore
   metadata-fetching settings, as described below.
+- Manual Windows PDF-reader display checks remain distinct from the successful
+  hosted Windows runtime tests.
 
-### forScore metadata fetching and shared setlists
+#### forScore metadata fetching and shared setlists
 
 The earlier investigation recorded forScore's term **Fetching PDF metadata** and
 its [official instructions](https://forscore.co/kb/fetching-pdf-metadata/) for manual
@@ -97,46 +83,53 @@ Investigate which fields affect score identification and setlist references, and
 whether fn2fm can preserve compatibility with fetching enabled or disabled. This
 is a forScore interoperability issue, not a general filename-normalisation task.
 
-## Distribution
-
-- Consider dedicated installers and automatic updates. Current packages use
-  manual installation and updates as described in [INSTALL.md](INSTALL.md).
-  Numbered GitHub Releases (starting with v0.1.0) provide durable downloads;
-  Actions development artifacts still require sign-in and expire.
-- Consider signing, macOS notarisation and an optional download website.
-  v0.1.0 is an unsigned ZIP distribution; checksums check integrity only.
-- Consider platforms beyond the six configured targets: macOS Intel/Apple Silicon,
-  Windows x64/ARM64 and Linux x64/ARM64. All six passed hosted runtime and packaging
-  verification on 27 September 2026; see the development history for the run.
-- Verify service limits when extending the no-cost distribution workflow.
-- Manual Windows PDF-reader display checks remain distinct from the successful
-  hosted Windows runtime tests.
-
-## Code maintenance
+### Code maintenance
 
 - Review use of `:=` to avoid shadowing.
 - Review named return parameters and blank returns; move toward idiomatic Go
   where it improves clarity without undoing preserved refactoring.
 - Consider named string constants for reusable regex fragments only if regex-based
   parsing improves clarity. Replacing the parser was discussed, not decided.
-- Ignore the binary created by `go build ./cmd/fn2fm` when no `-o` path is given.
-  `.gitignore` currently only ignores `/fn2fm` at the repository root, so that
-  binary can sit in `cmd/fn2fm/` and be committed by mistake.
-- Rename `filename.ValidateAndExtension` to something clearer. The old name was
-  `validateFilenameAndExtension`; the exported name was shortened during the
-  layout move and is harder to read.
-- Dictionary errors and whitespace warnings now name the path that was loaded.
-  The CLI still prints a leading `Unable to load names.json:` for familiarity.
-- Tidy how a missing or invalid dictionary is reported. The CLI still logs the
-  underlying error, then prints `Unable to load names.json`, and skips the extra
-  log for malformed JSON by looking at the error text. Behaviour should stay the
-  same unless a change is agreed.
-- Share the PDF test helpers instead of keeping two copies: one in
-  `cmd/fn2fm/pdf_test_helpers_test.go` and the same helpers in
-  `internal/pdfmeta/write_test.go`.
-- Remove or use the unused `withAcc` and `withoutAcc` constants in
-  `internal/filename`. They were already unused before the layout move. The
-  accompaniment parser still checks `+` and `-` as literals.
+- Tidy how a missing or invalid dictionary is reported. The CLI still prints
+  `Unable to load names.json:` before the underlying error. Behaviour should
+  stay the same unless a change is agreed.
+
+## Deferred and decided
+
+- **Filename uniqueness against a library tree:** deferred. Two files in one
+  folder cannot share a name, so a useful check needs a configured Box or other
+  library root and a recursive scan. Agree the root, comparison rules and
+  duplicate policy before implementing an opt-in read-only `--library` check.
+- **Configuration retention:** optionally retain configuration between
+  invocations, including a predefined output location. Allow a destination on
+  Box or Dropbox; choose between a locally synchronised folder and direct cloud
+  access during design. Output-folder retention is not implemented. A saved
+  dictionary path and `--names` override are implemented.
+- **Dictionary extras:** shared `names.json` via a cloud-synchronised folder,
+  stale-save detection, `names.json.bak`, and the `fn2fm names` browser editor
+  are implemented. Named profiles, layered dictionaries, CSV import/export, URL
+  sync and automatic conflict merge remain out of scope unless revisited.
+- **Working-directory dictionary loading:** default loading from the current
+  working directory remains intentional when no saved path or `--names` flag is
+  set. Executable-directory lookup is not needed for that workflow.
+- **XMP synchronisation:** not approved. The writer preserves XMP to match the
+  legacy workflow; Info and XMP may therefore disagree. Acrobat can show older or
+  blank properties despite the intended Info values. Treat synchronising both
+  stores as a separate behaviour change.
+- **Distribution:** dedicated installers and automatic updates are deferred.
+  Current packages use manual installation and updates as described in
+  [INSTALL.md](INSTALL.md). Numbered GitHub Releases provide durable downloads;
+  Actions development artifacts still require sign-in and expire.
+- **Signing and notarisation:** deferred until distribution reaches non-technical
+  users, a public release requirement appears, or Gatekeeper/SmartScreen friction
+  becomes a support burden. v0.5.0 is an unsigned ZIP distribution; checksums
+  check integrity only.
+- **Download website:** deferred while GitHub Releases and `INSTALL.md` are
+  sufficient.
+- **Platforms beyond the six configured targets:** deferred. macOS Intel/Apple
+  Silicon, Windows x64/ARM64 and Linux x64/ARM64 all passed hosted runtime and
+  packaging verification on 27 September 2026; see the development history.
+- **Service limits:** verify when extending the no-cost distribution workflow.
 
 ## Remaining provenance question
 
