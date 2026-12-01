@@ -79,9 +79,9 @@ dictionaries, then press Enter in the terminal; fn2fm reloads the dictionaries
 and continues. This keeps dictionary review in the browser, where existing
 entries and similar names are visible.
 
-fn2fm then prompts for the title, composer abbreviation(s), the subject-slot
-abbreviation, the key and the accompaniment. Any valid fields already present in
-the filename are offered as defaults. Type `!clear` to remove a default and
+fn2fm then prompts for the title, an optional revision, composer abbreviation(s),
+the subject-slot abbreviation, the key and the accompaniment. Any valid fields
+already present in the filename are offered as defaults. Type `!clear` to remove a default and
 leave that field empty. The command builds and validates the filename, shows
 the proposed name and PDF metadata, and asks before renaming.
 
@@ -116,6 +116,27 @@ The filename is constructed from two parts separated by a tilde ("~"):
 - The score metadata
 
 To minimise uncertainty, the filename must contain exactly one tilde. Filenames without a tilde are rejected. If there are two or more, fn2fm will not know which separates the score title from the metadata and the filename will be rejected.
+
+### Score revisions
+
+If a score is reissued without changing any other filename field, add a revision
+to the title, before the tilde:
+
+```text
+O Holy Night ~ AdAd_DaFo[Bb]+.pdf          initial
+O Holy Night (v2) ~ AdAd_DaFo[Bb]+.pdf     second version
+O Holy Night (v3) ~ AdAd_DaFo[Bb]+.pdf     third version
+```
+
+The initial version has no suffix. Later versions use `(v2)`, `(v3)` and so on;
+`(v1)` is not used. New names written by fn2fm use `(vN)`. Existing names with
+legacy `(2)`, `(3)` forms are accepted and canonicalised to `(vN)` when renamed.
+
+There is no separate version tag. The PDF Title is the full filename stem, so
+forScore displays the revision as part of the Title. The user chooses the
+revision and is responsible for checking whether a later version already exists,
+including in other folders. fn2fm does not scan the library or calculate the
+highest version.
 
 The filename must not contain two or more consecutive spaces outside the key
 brackets. forScore appears to compress such runs when it fetches the Title,

@@ -165,7 +165,7 @@ func runRename(args []string) error {
 		return err
 	}
 
-	printGuidedPreview(os.Stdout, flags.file, target, stem, parsed, subjectLabel)
+	printGuidedPreview(os.Stdout, flags.file, target, stem, parts.Version, parsed, subjectLabel)
 	ok, err := prompter.confirm("Rename and update metadata?")
 	if err != nil {
 		return err
@@ -283,6 +283,16 @@ func (p *prompter) collect(initial filename.Parts, composers, subjects map[strin
 		if err != nil {
 			return filename.Parts{}, nil, err
 		}
+		revision, err := p.ask("Revision (blank for initial, 2 or higher)", versionDefault(current.Version))
+		if err != nil {
+			return filename.Parts{}, nil, err
+		}
+		version, err := filename.ParseVersion(revision)
+		if err != nil {
+			current.Title = title
+			fmt.Fprintf(p.out, "\nCannot use those details: %v\n\n", err)
+			continue
+		}
 		composersValue, err := p.ask("Composer abbreviation(s), blank for none", current.Composers)
 		if err != nil {
 			return filename.Parts{}, nil, err
@@ -302,6 +312,7 @@ func (p *prompter) collect(initial filename.Parts, composers, subjects map[strin
 
 		parts := filename.Parts{
 			Title:         title,
+			Version:       version,
 			Composers:     composersValue,
 			Subject:       subject,
 			Key:           key,
@@ -324,6 +335,13 @@ func (p *prompter) collect(initial filename.Parts, composers, subjects map[strin
 		}
 		return parts, parsed, nil
 	}
+}
+
+func versionDefault(version int) string {
+	if version >= 2 {
+		return fmt.Sprintf("%d", version)
+	}
+	return ""
 }
 
 func (p *prompter) ask(label, current string) (string, error) {
@@ -367,7 +385,7 @@ func (p *prompter) readLine() (string, error) {
 	return line, nil
 }
 
-func printGuidedPreview(out io.Writer, oldPath, target, stem string, parsed *filename.Parsed, subjectLabel string) {
+func printGuidedPreview(out io.Writer, oldPath, target, stem string, version int, parsed *filename.Parsed, subjectLabel string) {
 	fmt.Fprintf(out, "\nProposed filename: %q\n", filepath.Base(target))
 	if oldPath != target {
 		fmt.Fprintf(out, "Rename: %q -> %q\n", filepath.Base(oldPath), filepath.Base(target))
@@ -375,6 +393,9 @@ func printGuidedPreview(out io.Writer, oldPath, target, stem string, parsed *fil
 		fmt.Fprintln(out, "Rename: not needed")
 	}
 	fmt.Fprintf(out, "         Title: %q\n", stem)
+	if version >= 2 {
+		fmt.Fprintf(out, "      Revision: v%d\n", version)
+	}
 	fmt.Fprintf(out, "    Composer(s): %q\n", parsed.Composers)
 	fmt.Fprintf(out, "      %s: %q\n", subjectLabel, parsed.Subject)
 	rawKey := parsed.Key.Raw

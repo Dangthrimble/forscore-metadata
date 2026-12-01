@@ -843,6 +843,16 @@ packaging, licensing and update review; it was not adopted.
   so accepting them would make the imported Title differ from the filename. The
   key-bracket exception preserves the accepted `[   ]` empty-key form.
 
+## Score revisions (1 December 2026)
+
+- Added an optional revision to `fn2fm rename`, written as ` (v2)`, ` (v3)` and
+  so on immediately before the tilde. The initial version has no suffix.
+- Existing legacy `(2)`, `(3)` names are recognised and canonicalised to
+  `(vN)` when renamed. No version tag is written; the full filename stem is the
+  forScore Title.
+- fn2fm does not scan the library for the highest version. The user chooses the
+  revision and remains responsible for checking other folders.
+
 ## Guided filename creation (1 December 2026)
 
 - Added `fn2fm rename <file.pdf>` (alias `fn2fm new`), which prompts for the raw filename fields,
