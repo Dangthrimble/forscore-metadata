@@ -849,10 +849,13 @@ packaging, licensing and update review; it was not adopted.
   validates them against the active dictionaries, previews the resulting name
   and metadata, then renames and updates the PDF on confirmation.
 - Existing valid fields are offered as defaults and can be removed with
-  `!clear`. `--open` opens the PDF in the system viewer before prompting.
-- `--edit` opens the PDF, then the names editor (plus the genres editor in
-  genres mode), and waits for Enter before reloading the dictionaries and
-  continuing. This avoids extra terminal windows while keeping the editor's
-  duplicate checks and the score visible for reference.
+  `!clear`.
+- Guided mode opens the PDF, then the names editor (plus the genres editor in
+  genres mode) by default, and waits for Enter before reloading the dictionaries
+  and continuing. This avoids extra terminal windows while keeping the editor's
+  duplicate checks and the score visible for reference. `--no-edit` skips the
+  editors; `--open` still opens the PDF in that mode.
+- When a single filename cannot be parsed, the normal run prints the equivalent
+  `fn2fm new` command and offers to start guided mode when stdin is a terminal.
 - The guided path moves an existing `.pdf_original` backup with the PDF and rolls
   the rename back if PDF preparation or writing fails.

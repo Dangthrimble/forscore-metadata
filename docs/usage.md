@@ -71,7 +71,13 @@ fields needed to create one:
 fn2fm new "Scan.pdf"
 ```
 
-It prompts for the title, composer abbreviation(s), the subject-slot
+By default the PDF opens in the system viewer, followed by the names editor. In
+genres mode the genres editor opens in a second browser tab. Edit and save the
+dictionaries, then press Enter in the terminal; fn2fm reloads the dictionaries
+and continues. This keeps dictionary review in the browser, where existing
+entries and similar names are visible.
+
+fn2fm then prompts for the title, composer abbreviation(s), the subject-slot
 abbreviation, the key and the accompaniment. Any valid fields already present in
 the filename are offered as defaults. Type `!clear` to remove a default and
 leave that field empty. The command builds and validates the filename, shows
@@ -81,23 +87,12 @@ On confirmation it renames the PDF, moves any existing `.pdf_original` backup
 to the new name, and writes the metadata. It uses the same backup and PDF-write
 rules as a normal run. If the update fails, the rename is rolled back.
 
-Use `--open` to open the PDF in your usual viewer before the prompts:
+Use `--no-edit` to skip the dictionary editors. With `--no-edit`, `--open` can
+still open the PDF before the prompts:
 
 ```text
-fn2fm new --open "Scan.pdf"
+fn2fm new --no-edit --open "Scan.pdf"
 ```
-
-Use `--edit` to open the PDF and the dictionary editors before prompting:
-
-```text
-fn2fm new --edit "Scan.pdf"
-```
-
-The PDF opens in the system viewer, followed by the names editor. In genres mode
-the genres editor opens in a second browser tab. Edit and save the dictionaries,
-then press Enter in the terminal; fn2fm reloads the dictionaries and continues.
-This keeps dictionary review in the browser, where existing entries and similar
-names are visible, without needing extra terminal windows.
 
 `--names`, `--genres` and `--subject` work as they do for a normal run.
 `fn2fm new` accepts one explicit PDF path only; it does not expand directories,

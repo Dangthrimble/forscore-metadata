@@ -27,8 +27,9 @@ Keep a `names.json` dictionary beside your scores (copy from
 fn2fm "O Holy Night ~ AdAd_DaFo[Bb]+.pdf"
 ```
 
-If the filename still needs creating, the guided prompt builds it from your
-answers and renames the PDF:
+If the filename still needs creating, the guided prompt opens the PDF and
+dictionary editors, then builds the filename from your answers and renames the
+PDF:
 
 ```text
 fn2fm new "Scan.pdf"

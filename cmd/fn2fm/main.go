@@ -135,6 +135,9 @@ func main() {
 		printResult(result, slotLabel)
 		results = append(results, result)
 	}
+	if len(expanded) == 1 && len(results[0].problems) > 0 && offerGuided(flags, expanded[0]) {
+		return
+	}
 
 	rejected, failed, upToDate := 0, 0, 0
 	var ready []fileResult
@@ -298,6 +301,44 @@ func printResult(result fileResult, subjectLabel string) {
 	}
 }
 
+func offerGuided(flags runFlags, file string) bool {
+	fmt.Fprintf(os.Stderr, "\nTo build a filename interactively, run:\n  fn2fm new %q\n", file)
+	if !stdinIsTerminal() {
+		return false
+	}
+	ok, err := confirm("Start guided naming now? [y/N] ")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fn2fm: %v\n", err)
+		return false
+	}
+	if !ok {
+		return false
+	}
+	if err := runNew(guidedArgs(flags, file)); err != nil {
+		fmt.Fprintf(os.Stderr, "fn2fm new: %v\n", err)
+		var usage usageError
+		if errors.As(err, &usage) {
+			os.Exit(2)
+		}
+		os.Exit(1)
+	}
+	return true
+}
+
+func guidedArgs(flags runFlags, file string) []string {
+	var args []string
+	if flags.names != "" {
+		args = append(args, "--names", flags.names)
+	}
+	if flags.genres != "" {
+		args = append(args, "--genres", flags.genres)
+	}
+	if flags.subject != "" {
+		args = append(args, "--subject", flags.subject)
+	}
+	return append(args, file)
+}
+
 func stdinIsTerminal() bool {
 	return term.IsTerminal(int(os.Stdin.Fd()))
 }
@@ -433,7 +474,7 @@ func runSubject(args []string) error {
 func printUsage() {
 	fmt.Fprintf(os.Stderr, `Usage:
   fn2fm [--names path] [--genres path] [--subject arrangers|genres] [--compact] [--yes] [file ...]
-  fn2fm new [--names path] [--genres path] [--subject arrangers|genres] [--open] [--edit] <file.pdf>
+  fn2fm new [--names path] [--genres path] [--subject arrangers|genres] [--open] [--no-edit] <file.pdf>
   fn2fm names [path]
   fn2fm genres [path]
   fn2fm subject [arrangers|genres] [--library]
@@ -449,8 +490,9 @@ confirmation; non-interactive use without --yes refuses to write.
 
 fn2fm new prompts for the fields used to build a filename, validates them,
 previews the result, then renames one PDF and writes its metadata on
-confirmation. --open opens that PDF in the system viewer first. --edit also
-opens the PDF, then the dictionary editor(s); save, then press Enter to continue.
+confirmation. By default --edit opens the PDF, then the dictionary editor(s);
+save, then press Enter to continue. --no-edit skips the editors and only opens
+the PDF when --open is also given.
 
 Loads composer abbreviations from names.json in the current folder, a path saved
 via the names editor, or --names for a single run. PDF Subject is arrangers by

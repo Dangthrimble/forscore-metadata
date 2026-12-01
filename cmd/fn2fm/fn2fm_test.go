@@ -100,6 +100,9 @@ func TestFN2FMLeavesRejectedFilename(t *testing.T) {
 	if !strings.Contains(string(output), "Cannot parse this filename") {
 		t.Fatalf("missing rejection diagnostic: %s", output)
 	}
+	if !strings.Contains(string(output), "fn2fm new") {
+		t.Fatalf("missing guided-mode hint: %s", output)
+	}
 	if _, err := os.Lstat(path + "_rename"); !os.IsNotExist(err) {
 		t.Fatal("rejected filename was renamed")
 	}

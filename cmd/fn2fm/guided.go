@@ -28,7 +28,7 @@ type newFlags struct {
 }
 
 func parseNewArgs(args []string) (newFlags, error) {
-	var flags newFlags
+	flags := newFlags{edit: true}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -55,6 +55,8 @@ func parseNewArgs(args []string) (newFlags, error) {
 			flags.open = true
 		case arg == "--edit":
 			flags.edit = true
+		case arg == "--no-edit":
+			flags.edit = false
 		case arg == "--help" || arg == "-h":
 			flags.help = true
 		case arg == "--":

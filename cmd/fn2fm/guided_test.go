@@ -22,12 +22,20 @@ func runCLIWithInput(t *testing.T, dir, input string, args ...string) ([]byte, e
 }
 
 func TestParseNewArgsEdit(t *testing.T) {
-	flags, err := parseNewArgs([]string{"--edit", "--open", "Scan.pdf"})
+	flags, err := parseNewArgs([]string{"Scan.pdf"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !flags.edit || !flags.open || flags.file != "Scan.pdf" {
-		t.Fatalf("unexpected flags: %+v", flags)
+	if !flags.edit || flags.open || flags.file != "Scan.pdf" {
+		t.Fatalf("default flags: %+v", flags)
+	}
+
+	flags, err = parseNewArgs([]string{"--no-edit", "--open", "Scan.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flags.edit || !flags.open || flags.file != "Scan.pdf" {
+		t.Fatalf("--no-edit flags: %+v", flags)
 	}
 }
 
@@ -39,7 +47,7 @@ func TestGuidedNamingRenamesAndWritesMetadata(t *testing.T) {
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter","MaBr":"Mark Brymer"}`))
 
 	input := "Guided Song\nJoRu\nMaBr\nC\n+\ny\n"
-	output, err := runCLIWithInput(t, dir, input, "new", "Scan.pdf")
+	output, err := runCLIWithInput(t, dir, input, "new", "--no-edit", "Scan.pdf")
 	if err != nil {
 		t.Fatalf("new failed: %v\n%s", err, output)
 	}
@@ -69,7 +77,7 @@ func TestGuidedNamingRefusalChangesNothing(t *testing.T) {
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
 
 	input := "Guided Song\nJoRu\n\nC\n+\nn\n"
-	output, err := runCLIWithInput(t, dir, input, "new", "Scan.pdf")
+	output, err := runCLIWithInput(t, dir, input, "new", "--no-edit", "Scan.pdf")
 	if err != nil {
 		t.Fatalf("declining should not fail: %v\n%s", err, output)
 	}
@@ -91,7 +99,7 @@ func TestGuidedNamingRetriesAfterInvalidDetails(t *testing.T) {
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
 
 	input := "Guided Song\nBad\n\nC\n+\n\nJoRu\n\n\n\ny\n"
-	output, err := runCLIWithInput(t, dir, input, "new", "Scan.pdf")
+	output, err := runCLIWithInput(t, dir, input, "new", "--no-edit", "Scan.pdf")
 	if err != nil {
 		t.Fatalf("retry failed: %v\n%s", err, output)
 	}
@@ -104,7 +112,7 @@ func TestGuidedNamingRetriesAfterInvalidDetails(t *testing.T) {
 }
 
 func TestGuidedNamingRejectsWildcards(t *testing.T) {
-	output, err := runCLIWithInput(t, t.TempDir(), "", "new", "*.pdf")
+	output, err := runCLIWithInput(t, t.TempDir(), "", "new", "--no-edit", "*.pdf")
 	if err == nil {
 		t.Fatalf("expected wildcard to fail\n%s", output)
 	}
@@ -123,7 +131,7 @@ func TestGuidedNamingMovesExistingBackup(t *testing.T) {
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
 
 	input := "Guided Song\nJoRu\n\nC\n+\ny\n"
-	output, err := runCLIWithInput(t, dir, input, "new", "Scan.pdf")
+	output, err := runCLIWithInput(t, dir, input, "new", "--no-edit", "Scan.pdf")
 	if err != nil {
 		t.Fatalf("new failed: %v\n%s", err, output)
 	}
@@ -144,7 +152,7 @@ func TestGuidedNamingRollsBackOnInvalidPDF(t *testing.T) {
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
 
 	input := "Guided Song\nJoRu\n\nC\n+\ny\n"
-	output, err := runCLIWithInput(t, dir, input, "new", "Scan.pdf")
+	output, err := runCLIWithInput(t, dir, input, "new", "--no-edit", "Scan.pdf")
 	if err == nil {
 		t.Fatalf("expected invalid PDF to fail\n%s", output)
 	}
@@ -166,7 +174,7 @@ func TestGuidedNamingRefusesExistingTarget(t *testing.T) {
 	pdftest.WriteFile(t, filepath.Join(dir, "names.json"), []byte(`{"JoRu":"John Rutter"}`))
 
 	input := "Guided Song\nJoRu\n\nC\n+\ny\n"
-	output, err := runCLIWithInput(t, dir, input, "new", "Scan.pdf")
+	output, err := runCLIWithInput(t, dir, input, "new", "--no-edit", "Scan.pdf")
 	if err == nil {
 		t.Fatalf("expected existing target to fail\n%s", output)
 	}
