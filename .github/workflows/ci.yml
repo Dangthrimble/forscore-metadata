@@ -35,7 +35,7 @@ jobs:
   build:
     name: Test and package (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -44,8 +44,9 @@ jobs:
             runner: macos-15-intel
             goos: darwin
             goarch: amd64
+          # macos-26 ARM avoids the older macos-15 runner pool.
           - platform: macos-apple-silicon
-            runner: macos-15
+            runner: macos-26
             goos: darwin
             goarch: arm64
           - platform: windows-x64
@@ -85,6 +86,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+          # Avoid post-job cache cleanup on the flaky macOS ARM runner.
+          cache: ${{ matrix.platform != 'macos-apple-silicon' }}
 
       - name: Verify native build target
         run: |
