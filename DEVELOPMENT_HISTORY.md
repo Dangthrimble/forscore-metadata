@@ -843,6 +843,14 @@ packaging, licensing and update review; it was not adopted.
   so accepting them would make the imported Title differ from the filename. The
   key-bracket exception preserves the accepted `[   ]` empty-key form.
 
+## Suite naming convention (1 December 2026)
+
+- Documented multi-movement works as a title convention: a consistent short suite
+  key, an optional movement number and the movement title, for example
+  `Let Thy Hand #2 Let Justice And Judgement`.
+- A complete-score version uses the same suite key. No suite metadata is written
+  and fn2fm does not parse suite structure.
+
 ## Score revisions (1 December 2026)
 
 - Added an optional revision to `fn2fm rename`, written as ` (v2)`, ` (v3)` and

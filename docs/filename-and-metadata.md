@@ -81,6 +81,22 @@ metadata: forScore displays the revision because the PDF Title is the full
 filename stem. fn2fm does not scan folders to find the highest version; the user
 chooses the revision.
 
+### Suites and multi-movement works
+
+Multi-movement works use a consistent short suite key in the title, followed by
+an optional movement number:
+
+```text
+Let Thy Hand Complete ~ GFHa[G]+.pdf
+Let Thy Hand #1 Let Thy Hand Be Strengthened ~ GFHa[G]+.pdf
+Let Thy Hand #2 Let Justice And Judgement ~ GFHa[Em]+.pdf
+```
+
+This is a naming convention only. forScore has no suite metadata, and fn2fm does
+not parse the suite key or movement number. Zero-pad movement numbers if a suite
+may have ten or more movements. The usual title, revision and metadata rules
+apply to each file.
+
 ### forScore title restrictions
 
 In a support reply dated 6 March 2024 (ticket #9110202429965819), forScore

@@ -138,6 +138,28 @@ revision and is responsible for checking whether a later version already exists,
 including in other folders. fn2fm does not scan the library or calculate the
 highest version.
 
+### Suites and multi-movement works
+
+A suite or other multi-movement work can be represented either as one complete
+score or as one PDF per movement. Use a consistent short suite key at the start
+of each title so the items stay together in an alphabetical sort:
+
+```text
+Let Thy Hand Complete ~ GFHa[G]+.pdf
+Let Thy Hand #1 Let Thy Hand Be Strengthened ~ GFHa[G]+.pdf
+Let Thy Hand #2 Let Justice And Judgement ~ GFHa[Em]+.pdf
+Let Thy Hand #3 Allelujah ~ GFHa[G]+.pdf
+```
+
+The suite key and movement number are ordinary title text. forScore has no
+suite field, and fn2fm does not parse or validate suite structure. The user
+chooses the key, movement titles and whether to include a complete-score
+version, then enters the composed title in `fn2fm rename`.
+
+If a suite may have ten or more movements, zero-pad the numbers (`#01`, `#02`,
+`#10`) so they sort correctly. The same title, revision and metadata rules apply
+to each movement file.
+
 The filename must not contain two or more consecutive spaces outside the key
 brackets. forScore appears to compress such runs when it fetches the Title,
 which would make the imported Title differ from the filename. Spaces inside the
