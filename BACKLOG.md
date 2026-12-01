@@ -11,9 +11,6 @@ current usage starts in [README.md](README.md), with detail in
 
 ### Scores and filename creation
 
-- Support suites of music (for example oratorios, symphonies, operas and musicals)
-  and their individual movements. Existing title prefixes can be retained today;
-  richer suite/movement support remains undefined.
 - Support renaming files with password-protected metadata. Define the intended
   operation separately from writing encrypted PDFs, which is currently rejected.
 - Confirm the intended compatibility of an absent accompaniment marker before
@@ -99,6 +96,10 @@ is a forScore interoperability issue, not a general filename-normalisation task.
   stale-save detection, `names.json.bak`, and the `fn2fm names` browser editor
   are implemented. Named profiles, layered dictionaries, CSV import/export, URL
   sync and automatic conflict merge remain out of scope unless revisited.
+- **Suites and multi-movement works:** represented by a consistent short suite
+  key and optional movement number in the title, for example
+  `Let Thy Hand #2 Let Justice And Judgement`. This is a naming convention only;
+  fn2fm does not parse suite structure and no suite metadata is written.
 - **Song revisions:** manual `(vN)` suffix immediately before the tilde. New
   names use `(vN)`; legacy `(N)` names are accepted. The forScore Title includes
   the revision because it is the full filename stem, and no version tag is
