@@ -45,6 +45,7 @@ Full naming rules, the dictionary editor, and more examples are in
 - [Install with Go](docs/install-go.md) — Git, Go, `go install`, PATH, update, optional clone
 - [INSTALL.md](INSTALL.md) — install from a release ZIP (no Go required)
 - [Developing](docs/developing.md) — tests, local builds, CI checks
+- [Shared setlists](docs/shared-setlists.md) — manual metadata-fetch compatibility tests
 - [Backlog](BACKLOG.md) — outstanding work
 - [Development history](DEVELOPMENT_HISTORY.md) — completed work and decisions
 

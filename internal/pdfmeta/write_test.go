@@ -92,8 +92,8 @@ func TestUnsupportedPDFsRemainUnchanged(t *testing.T) {
 		data          []byte
 	}{
 		{"malformed", "read PDF", []byte("This is not a PDF")},
-		{"old PDF", "versions 1.4 through 1.7", bytes.Replace(base, []byte("%PDF-1.4"), []byte("%PDF-1.3"), 1)},
-		{"PDF 2", "versions 1.4 through 1.7", bytes.Replace(base, []byte("%PDF-1.4"), []byte("%PDF-2.0"), 1)},
+		{"old PDF", "unsupported PDF version 1.3", bytes.Replace(base, []byte("%PDF-1.4"), []byte("%PDF-1.3"), 1)},
+		{"PDF 2", "unsupported PDF version 2.0", bytes.Replace(base, []byte("%PDF-1.4"), []byte("%PDF-2.0"), 1)},
 		{"signature field", "signature", pdftest.ExistingInfoPDF(true)},
 	}
 	for _, password := range []string{"", "test-password"} {

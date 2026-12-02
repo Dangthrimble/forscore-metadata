@@ -66,6 +66,11 @@ how a score is identified within forScore. A setlist may then fail to share with
 someone who has the same PDFs but does not fetch their metadata. The cause and
 solution have not been established.
 
+A manual test plan is in
+[docs/shared-setlists.md](docs/shared-setlists.md). Record results in
+[DEVELOPMENT_HISTORY.md](DEVELOPMENT_HISTORY.md) and update this section after
+testing.
+
 Investigate which fields affect score identification and setlist references, and
 whether fn2fm can preserve compatibility with fetching enabled or disabled. This
 is a forScore interoperability issue, not a general filename-normalisation task.

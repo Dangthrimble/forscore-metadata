@@ -877,3 +877,14 @@ packaging, licensing and update review; it was not adopted.
   `fn2fm rename` command and offers to start guided mode when stdin is a terminal.
 - The guided path moves an existing `.pdf_original` backup with the PDF and rolls
   the rename back if PDF preparation or writing fails.
+
+## CI retry and compatibility diagnostics (2 December 2026)
+
+- Added a guarded macOS ARM retry workflow to the template and shared-file
+  manifest. It retries only failed runs where the Apple Silicon job was
+  cancelled before starting, and only up to two additional attempts.
+- Unsupported PDF errors now report the actual version, for example
+  `unsupported PDF version 1.3; only versions 1.4 through 1.7 are supported`.
+  Hybrid and repaired cross-reference files now produce distinct diagnostics.
+- Added `docs/shared-setlists.md`, a manual test plan for native setlists, Open
+  Setlists and forScore metadata-fetching combinations.
