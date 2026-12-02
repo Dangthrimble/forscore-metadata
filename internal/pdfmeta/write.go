@@ -85,11 +85,14 @@ func Prepare(path string, metadata Metadata, compact bool) (*Plan, error) {
 	if ctx.Encrypt != nil {
 		return nil, errors.New("encrypted/password-protected PDFs are not supported")
 	}
-	if ctx.XRefTable.Version() < model.V14 || ctx.XRefTable.Version() > model.V17 {
-		return nil, errors.New("only PDF versions 1.4 through 1.7 are currently supported")
+	if version := ctx.XRefTable.Version(); version < model.V14 || version > model.V17 {
+		return nil, fmt.Errorf("unsupported PDF version %s; only versions 1.4 through 1.7 are supported", version)
 	}
-	if ctx.Read.Hybrid || ctx.Read.RepairOffset != 0 {
-		return nil, errors.New("hybrid or repaired cross-reference data is not supported")
+	if ctx.Read.Hybrid {
+		return nil, errors.New("hybrid cross-reference PDFs are not supported")
+	}
+	if ctx.Read.RepairOffset != 0 {
+		return nil, fmt.Errorf("cross-reference repair was required at offset %d; repaired PDFs are not supported", ctx.Read.RepairOffset)
 	}
 	// Check objects before validation too: a signature need not advertise SigFlags.
 	for _, entry := range ctx.Table {
