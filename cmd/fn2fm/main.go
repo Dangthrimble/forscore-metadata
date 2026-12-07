@@ -493,7 +493,9 @@ fn2fm rename prompts for the fields used to build a filename, validates them,
 previews the result, then renames one PDF and writes its metadata on
 confirmation. By default --edit opens the PDF, then the dictionary editor(s);
 save, then press Enter to continue. --no-edit skips the editors and only opens
-the PDF when --open is also given. fn2fm new remains an alias for fn2fm rename.
+the PDF when --open is also given. On Windows, if a viewer keeps the PDF open,
+fn2fm asks you to close it and retries. fn2fm new remains an alias for fn2fm
+rename.
 
 Loads composer abbreviations from names.json in the current folder, a path saved
 via the names editor, or --names for a single run. PDF Subject is arrangers by

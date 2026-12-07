@@ -181,7 +181,29 @@ func runRename(args []string) error {
 		Subject:  parsed.Subject,
 		Keywords: pdfmeta.Keywords(parsed.Key.PDFMetadata, parsed.Accompaniment),
 	}
-	return applyGuided(flags.file, target, metadata)
+	for {
+		err := applyGuided(flags.file, target, metadata)
+		if err == nil {
+			return nil
+		}
+		var locked *fileInUseError
+		if !errors.As(err, &locked) {
+			return err
+		}
+		fmt.Fprintf(os.Stdout, "\nCannot rename or update the PDF: %v\n", err)
+		retry, promptErr := prompter.confirmDefault(
+			"The PDF is open in another program. fn2fm cannot close it for you; "+
+				"close the PDF viewer yourself, then retry?", true)
+		if promptErr != nil {
+			return promptErr
+		}
+		if !retry {
+			return fmt.Errorf("not renamed: the PDF is still open in another program; close the PDF viewer yourself and run the command again")
+		}
+		if err := checkRenameTargets(flags.file, target); err != nil {
+			return err
+		}
+	}
 }
 
 func validateGuidedFile(path string) error {
@@ -364,10 +386,21 @@ func (p *prompter) ask(label, current string) (string, error) {
 }
 
 func (p *prompter) confirm(question string) (bool, error) {
-	fmt.Fprintf(p.out, "%s [y/N] ", question)
+	return p.confirmDefault(question, false)
+}
+
+func (p *prompter) confirmDefault(question string, defaultYes bool) (bool, error) {
+	suffix := " [y/N] "
+	if defaultYes {
+		suffix = " [Y/n] "
+	}
+	fmt.Fprintf(p.out, "%s%s", question, suffix)
 	line, err := p.readLine()
 	if err != nil {
 		return false, err
+	}
+	if line == "" {
+		return defaultYes, nil
 	}
 	answer := strings.ToLower(line)
 	return answer == "y" || answer == "yes", nil
@@ -412,10 +445,24 @@ func printGuidedPreview(out io.Writer, oldPath, target, stem string, version int
 	fmt.Fprintf(out, "  Accompaniment: %q\n\n", parsed.Accompaniment)
 }
 
+// fileInUseError marks a guided failure where the PDF is back at its original
+// path, so the caller can offer a retry without losing the entered fields.
+type fileInUseError struct{ err error }
+
+func (e *fileInUseError) Error() string { return e.err.Error() }
+func (e *fileInUseError) Unwrap() error { return e.err }
+
+func retryableFileInUse(err error) error {
+	if isFileInUse(err) {
+		return &fileInUseError{err: err}
+	}
+	return err
+}
+
 func applyGuided(oldPath, target string, metadata pdfmeta.Metadata) error {
 	rollback, err := renameWithBackup(oldPath, target)
 	if err != nil {
-		return err
+		return retryableFileInUse(err)
 	}
 	plan, err := pdfmeta.Prepare(target, metadata, false)
 	if err != nil {
@@ -444,7 +491,7 @@ func rollbackGuided(err error, rollback func() error) error {
 	if rollbackErr := rollback(); rollbackErr != nil {
 		return fmt.Errorf("%w; rollback failed: %v", err, rollbackErr)
 	}
-	return err
+	return retryableFileInUse(err)
 }
 
 func checkRenameTargets(oldPath, target string) error {
@@ -485,7 +532,9 @@ func renameWithBackup(oldPath, target string) (func() error, error) {
 	}
 	if err := renameFile(oldPath, target); err != nil {
 		if movedBackup {
-			_ = os.Rename(targetBackup, oldBackup)
+			if restoreErr := os.Rename(targetBackup, oldBackup); restoreErr != nil {
+				return nil, fmt.Errorf("%w; restore backup: %v", err, restoreErr)
+			}
 		}
 		return nil, err
 	}
