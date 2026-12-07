@@ -41,7 +41,8 @@ current usage starts in [README.md](README.md), with detail in
 - Investigate shared-setlist compatibility when users have different forScore
   metadata-fetching settings, as described below.
 - Manual Windows PDF-reader display checks remain distinct from the successful
-  hosted Windows runtime tests.
+  hosted Windows runtime tests. The guided rename lock/retry path now has a
+  Windows-only automated test, but a real desktop-reader check is still needed.
 
 #### forScore metadata fetching and shared setlists
 

@@ -170,8 +170,11 @@ incremental revisions; it is opt-in and uses the same temporary-file and
 verification process. The first original is saved as `<filename>.pdf_original`;
 an existing regular backup is kept without being overwritten. The folder must
 be writable, and symbolic links are not followed. Close other PDF editors before
-processing the file. Basic file permissions are retained; filesystem timestamps,
-extended attributes and ACLs are not copied to the replacement.
+processing the file. On Windows, a viewer that holds the file open blocks the
+rename or replacement; guided rename offers a retry after it is closed, and
+other modes report the failure and leave the PDF unchanged. Basic file
+permissions are retained; filesystem timestamps, extended attributes and ACLs
+are not copied to the replacement.
 
 Only the PDF Info Title, Author, Subject and Keywords are updated. An absent
 composer, arranger or genre, key or accompaniment removes the corresponding metadata

@@ -888,3 +888,16 @@ packaging, licensing and update review; it was not adopted.
   Hybrid and repaired cross-reference files now produce distinct diagnostics.
 - Added `docs/shared-setlists.md`, a manual test plan for native setlists, Open
   Setlists and forScore metadata-fetching combinations.
+
+## Windows guided rename lock retry (7 December 2026)
+
+- Guided rename now detects Windows sharing and lock violations, asks the user
+  to close the PDF viewer (default yes), and retries without losing the entered
+  filename fields.
+- A retry is offered only when the PDF is back at its original path. Rollback
+  failures remain hard errors, and a failed restore of the moved `_original`
+  backup is now reported instead of ignored.
+- Added Windows-only tests for sharing-violation classification, declining the
+  retry, and a successful retry once the held handle is closed. Documented the
+  viewer lock and retry in `docs/usage.md` and
+  `docs/filename-and-metadata.md`.

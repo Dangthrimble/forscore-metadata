@@ -89,6 +89,12 @@ On confirmation it renames the PDF, moves any existing `.pdf_original` backup
 to the new name, and writes the metadata. It uses the same backup and PDF-write
 rules as a normal run. If the update fails, the rename is rolled back.
 
+On Windows, a PDF viewer can keep the file locked against renaming or
+replacement. fn2fm cannot close the viewer for you; it reports the lock, asks
+you to close the viewer yourself, and retries without making you retype the
+fields. `--no-edit` stops fn2fm opening the PDF itself, but a viewer you opened
+separately still locks it.
+
 Use `--no-edit` to skip the dictionary editors. With `--no-edit`, `--open` can
 still open the PDF before the prompts:
 
