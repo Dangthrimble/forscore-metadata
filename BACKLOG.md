@@ -124,7 +124,7 @@ is a forScore interoperability issue, not a general filename-normalisation task.
   Actions development artifacts still require sign-in and expire.
 - **Signing and notarisation:** deferred until distribution reaches non-technical
   users, a public release requirement appears, or Gatekeeper/SmartScreen friction
-  becomes a support burden. v0.7.2 is an unsigned ZIP distribution; checksums
+  becomes a support burden. v0.7.3 is an unsigned ZIP distribution; checksums
   check integrity only.
 - **Download website:** deferred while GitHub Releases and `INSTALL.md` are
   sufficient.
