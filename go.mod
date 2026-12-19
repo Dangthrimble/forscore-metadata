@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/pdfcpu/pdfcpu v0.16.4
 	golang.org/x/term v0.47.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 )
 
 require (
